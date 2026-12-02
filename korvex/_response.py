@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import json.encoder
 import logging
 import mimetypes
 import os
@@ -32,6 +33,31 @@ _SSE_HEADERS = (
     ("Cache-Control", "no-cache"),
     ("X-Accel-Buffering", "no"),
 )
+
+
+def _plain_dumps() -> Callable[[Any], str]:
+    """Return a `json.dumps(data)` equivalent, skipping its per-call setup when the C encoder allows."""
+    make = getattr(json.encoder, "c_make_encoder", None)
+    if make is None:
+        return json.dumps
+    default = json.JSONEncoder().default
+    ascii_encoder = json.encoder.encode_basestring_ascii
+
+    def dumps(data: Any) -> str:
+        # A fresh encoder and markers dict on every call: a shared markers dict
+        # would report false "Circular reference" errors on free-threaded 3.14t.
+        return "".join(make({}, default, ascii_encoder, None, ": ", ", ", False, False, True)(data, 0))
+
+    sample = {"a": [1, 2.5, None, "\u00e9", float("nan")]}
+    try:  # the arguments differ between Python versions: check once, here
+        if dumps(sample) != json.dumps(sample):
+            return json.dumps
+    except Exception:
+        return json.dumps
+    return dumps
+
+
+_dumps = _plain_dumps()
 
 
 class Headers:
@@ -120,7 +146,14 @@ class Response:
     @classmethod
     def json(cls, data: Any, *, status: int = 200, headers: HeaderItems = ()) -> Response:
         """An `application/json` response (unless `headers` sets Content-Type); `data` is anything `json.dumps` takes."""
-        return cls._with_type(json.dumps(data), "application/json", status, headers)
+        body = _dumps(data)
+        if cls is Response and not headers:  # the usual case: skip `__init__` and its checks
+            response = cls.__new__(cls)
+            response.status = status
+            response.headers = Headers._trusted([("Content-Type", "application/json")])
+            response.body = body.encode()
+            return response
+        return cls._with_type(body, "application/json", status, headers)
 
     @classmethod
     def redirect(cls, location: str, *, status: int = 302, headers: HeaderItems = ()) -> Response:
