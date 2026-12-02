@@ -49,7 +49,7 @@ def make_request(path="/sub/a%20b", root_path="/api"):
         "POST",
         path,
         b"x=1",
-        [(b"Host", b"h"), (b"X-A", b"b")],
+        [("Host", "h"), ("X-A", "b")],
         ("1.2.3.4", 5),
         "https",
         b"hi",

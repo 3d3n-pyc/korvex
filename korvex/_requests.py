@@ -206,7 +206,7 @@ class Request(Connection):
         method: str,
         path: str,
         query_string: bytes,
-        headers: list[tuple[bytes, bytes]],
+        headers: list[tuple[str, str]],
         client: tuple[str, int] | None,
         scheme: str,
         body: bytes,
@@ -221,7 +221,7 @@ class Request(Connection):
         request._root_path = root_path
         request.client = client
         request.scheme = scheme
-        request.headers = Headers._trusted([(k.decode("latin-1"), v.decode("latin-1")) for k, v in headers])
+        request.headers = Headers._trusted(headers)  # already str: the server decoded them
         request._query_string = query_string
         request._query = None
         request.path_params = {}
