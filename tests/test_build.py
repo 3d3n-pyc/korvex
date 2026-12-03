@@ -195,3 +195,100 @@ def test_round_trip_through_static_precompressed(src, tmp_path):
         r = client.get("/static/app.css", headers={"Accept-Encoding": "gzip"})
     assert r.status == 200 and r.headers["Content-Encoding"] == "gzip"
     assert gzip.decompress(r.body) == (out / "app.css").read_bytes()
+
+
+def test_out_does_not_copy_variants_of_a_source(tmp_path):
+    """A .gz next to its source is not copied; a real archive is."""
+    root = tmp_path / "s"
+    root.mkdir()
+    (root / "app.js").write_text(JS)
+    (root / "app.js.zst").write_bytes(b"OLD")
+    (root / "release.tar.gz").write_bytes(b"ARCHIVE")
+    report = build(root, tmp_path / "o", minify=False, compress=False)
+    assert not (tmp_path / "o" / "app.js.zst").exists()
+    assert (tmp_path / "o" / "release.tar.gz").read_bytes() == b"ARCHIVE"
+    assert report.orphans == []
+
+
+def test_out_removes_leftover_variants(tmp_path):
+    """Variants left in out by an earlier build are removed."""
+    root, out = tmp_path / "s", tmp_path / "o"
+    root.mkdir()
+    out.mkdir()
+    (root / "a.css").write_text("a{}")
+    for suffix in (".gz", ".br", ".zst"):
+        (out / ("a.css" + suffix)).write_bytes(b"OLD")
+    build(root, out)
+    assert sorted(p.name for p in out.iterdir()) == ["a.css"]
+
+
+def test_in_place_minify_removes_zst(tmp_path):
+    """Rewriting a file in place drops its stale .zst."""
+    root = tmp_path / "s"
+    root.mkdir()
+    (root / "app.css").write_text(CSS)
+    (root / "app.css.zst").write_bytes(b"OLD")
+    build(root, None, compress=False)
+    assert not (root / "app.css.zst").exists()
+
+
+def test_out_never_writes_through_links(tmp_path):
+    """A symlink or hard link at the target is replaced, not written through."""
+    root, out, victim = tmp_path / "s", tmp_path / "o", tmp_path / "victim.txt"
+    root.mkdir()
+    out.mkdir()
+    victim.write_text("keep")
+    (root / "a.txt").write_text("new")
+    (root / "b.txt").write_text("new")
+    (out / "a.txt").symlink_to(victim)
+    os.link(victim, out / "b.txt")
+    build(root, out, minify=False, compress=False)
+    assert victim.read_text() == "keep"
+    assert (out / "a.txt").read_text() == "new" and not (out / "a.txt").is_symlink()
+    assert (out / "b.txt").read_text() == "new"
+
+
+def test_out_refuses_symlinked_folder_and_directory_target(tmp_path):
+    """A symlinked folder or a folder in place of a file is an error, nothing is written."""
+    root, out, elsewhere = tmp_path / "s", tmp_path / "o", tmp_path / "else"
+    (root / "sub").mkdir(parents=True)
+    out.mkdir()
+    elsewhere.mkdir()
+    (root / "sub" / "x.txt").write_text("x")
+    (root / "d.txt").write_text("d")
+    (out / "sub").symlink_to(elsewhere)
+    (out / "d.txt").mkdir()
+    report = build(root, out, minify=False, compress=False)
+    assert len(report.errors) == 2
+    assert list(elsewhere.iterdir()) == []
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores permissions")
+def test_unreadable_file_is_an_error_and_run_continues(tmp_path):
+    """An unreadable file is recorded as `path: reason`; the others are still built."""
+    root = tmp_path / "s"
+    root.mkdir()
+    (root / "a.css").write_text(CSS)
+    (root / "b.css").write_text(CSS)
+    (root / "a.css").chmod(0)
+    report = build(root, None, compress=False)
+    assert len(report.errors) == 1 and report.errors[0].startswith("a.css: ")
+    assert report.minified == 1
+
+
+def test_out_that_is_a_file_raises_oserror(tmp_path):
+    """A setup failure surfaces as OSError for the CLI to report."""
+    root = tmp_path / "s"
+    root.mkdir()
+    (tmp_path / "o").write_text("x")
+    with pytest.raises(OSError):
+        build(root, tmp_path / "o")
+
+
+def test_orphans_only_for_compressible_bases(tmp_path):
+    """`release.tar.gz` is not an orphan, `gone.css.gz` is."""
+    root = tmp_path / "s"
+    root.mkdir()
+    (root / "release.tar.gz").write_bytes(b"A")
+    (root / "gone.css.gz").write_bytes(b"A")
+    assert build(root, None).orphans == ["gone.css.gz"]

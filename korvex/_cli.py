@@ -138,6 +138,9 @@ def _run_build(args: argparse.Namespace) -> int:
     except ValueError as error:
         print(f"korvex build: {error}", file=sys.stderr)
         return 2
+    except OSError as error:
+        print(f"korvex build: {error.filename or out or args.src}: {error.strerror or error}", file=sys.stderr)
+        return 2
     for line in (*report.errors, *report.notes):
         print(line, file=sys.stderr)
     for path in report.symlinks:

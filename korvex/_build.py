@@ -5,7 +5,6 @@ from __future__ import annotations
 import gzip
 import importlib
 import os
-import shutil
 import stat
 import tempfile
 from dataclasses import dataclass, field
@@ -81,14 +80,61 @@ def _walk(src: Path, report: BuildReport) -> list[Path]:
     return found
 
 
-def _copy_tree(src: Path, out: Path, files: list[Path]) -> None:
-    """Copies the given files from `src` to `out`, keeping their mode."""
+def _reason(error: OSError) -> str:
+    """The short reason of an OS error, without the Python class name."""
+    return error.strerror or str(error)
+
+
+def _is_variant(rel: Path) -> bool:
+    """True if the file name ends in `.gz`, `.br` or `.zst`."""
+    return rel.name.lower().endswith(VARIANT_SUFFIXES)
+
+
+def _safe_dir(root: Path, parent: Path) -> Path:
+    """Creates the folders of `parent` under `root` one by one, refusing symlinks and files."""
+    current = root
+    for part in parent.parts:
+        current = current / part
+        if current.is_symlink():
+            raise OSError(f"{current} is a symlink, refusing to write through it")
+        if not current.exists():
+            current.mkdir()
+        elif not current.is_dir():
+            raise NotADirectoryError(f"{current} is not a folder")
+    return current
+
+
+def _copy_one(src: Path, out: Path, rel: Path) -> None:
+    """Copies one file into `out` through a temp file, never through a symlink or a hard link."""
+    folder = _safe_dir(out, rel.parent)
+    target = folder / rel.name
+    if target.is_dir():
+        raise IsADirectoryError(f"{target} is a folder")
+    source = src / rel
+    _write_atomic(target, source.read_bytes(), stat.S_IMODE(source.stat().st_mode))
+    if rel.suffix.lower() not in VARIANT_SUFFIXES:
+        for suffix in VARIANT_SUFFIXES:
+            Path(str(target) + suffix).unlink(missing_ok=True)
+
+
+def _copy_tree(src: Path, out: Path, files: list[Path], report: BuildReport) -> list[Path]:
+    """Copies the files to `out` and returns those that made it.
+
+    A `.gz`, `.br` or `.zst` file is not copied when its source file exists,
+    and any variant left in `out` by an earlier build is removed.
+    """
     out.mkdir(parents=True, exist_ok=True)
+    known = set(files)
+    kept: list[Path] = []
     for rel in files:
-        target = out / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src / rel, target)
-        shutil.copymode(src / rel, target)
+        if _is_variant(rel) and rel.with_suffix("") in known:
+            continue
+        try:
+            _copy_one(src, out, rel)
+            kept.append(rel)
+        except OSError as err:
+            report.errors.append(f"{rel}: {_reason(err)}")
+    return kept
 
 
 def _write_atomic(target: Path, data: bytes, mode: int) -> None:
@@ -119,6 +165,7 @@ def _minify(path: Path, rel: Path, data: bytes, mode: int, korpress: Any, report
     else:
         if len(small) < len(data):
             _write_atomic(path, small, mode)
+            Path(str(path) + ".zst").unlink(missing_ok=True)
             report.minified += 1
             return small
     return data
@@ -149,8 +196,22 @@ def _find_orphans(root: Path, files: list[Path], report: BuildReport) -> None:
     """Reports `.gz` and `.br` files whose original is gone (they are not deleted)."""
     known = set(files)
     for rel in files:
-        if rel.suffix in (".gz", ".br") and rel.with_suffix("") not in known:
+        base = rel.with_suffix("")
+        if rel.suffix in (".gz", ".br") and base not in known and base.suffix.lower() in COMPRESS_EXTENSIONS:
             report.orphans.append(str(rel))
+
+
+def _process_one(root: Path, rel: Path, korpress: Any, brotli: Any, compress: bool, report: BuildReport) -> None:
+    """Minifies then compresses one file under `root`."""
+    path = root / rel
+    data = path.read_bytes()
+    mode = stat.S_IMODE(path.stat().st_mode)
+    report.bytes_before += len(data)
+    if korpress is not None:
+        data = _minify(path, rel, data, mode, korpress, report)
+    report.bytes_after += len(data)
+    if compress:
+        _compress(path, data, mode, brotli, report)
 
 
 def _process(root: Path, files: list[Path], minify: bool, compress: bool, report: BuildReport) -> None:
@@ -162,17 +223,12 @@ def _process(root: Path, files: list[Path], minify: bool, compress: bool, report
     if compress and brotli is None:
         report.notes.append("brotli skipped: brotli is not installed")
     for rel in files:
-        path = root / rel
-        if path.name.lower().endswith(VARIANT_SUFFIXES):
+        if _is_variant(rel):
             continue
-        data = path.read_bytes()
-        mode = stat.S_IMODE(path.stat().st_mode)
-        report.bytes_before += len(data)
-        if korpress is not None:
-            data = _minify(path, rel, data, mode, korpress, report)
-        report.bytes_after += len(data)
-        if compress:
-            _compress(path, data, mode, brotli, report)
+        try:
+            _process_one(root, rel, korpress, brotli, compress, report)
+        except OSError as err:
+            report.errors.append(f"{rel}: {_reason(err)}")
 
 
 def build(src: Path, out: Path | None, *, minify: bool = True, compress: bool = True) -> BuildReport:
@@ -181,16 +237,17 @@ def build(src: Path, out: Path | None, *, minify: bool = True, compress: bool = 
     With `out` given, the folder is copied there first and `src` is left alone;
     with `out=None` the files are changed in place. Symlinks are skipped and
     reported. Raises `ValueError` if `src` is missing or if `src` and `out`
-    contain each other.
+    contain each other, and `OSError` if `out` cannot be created. File
+    failures are listed in `errors`.
     """
     _check_roots(src, out)
     report = BuildReport()
     files = _walk(src, report)
-    root = src
+    root, todo = src, files
+    report.files = sum(1 for f in files if not _is_variant(f))
     if out is not None:
-        _copy_tree(src, out, files)
+        todo = _copy_tree(src, out, files, report)
         root = out
-    report.files = sum(1 for f in files if not f.name.lower().endswith(VARIANT_SUFFIXES))
-    _process(root, files, minify, compress, report)
+    _process(root, todo, minify, compress, report)
     _find_orphans(root, files, report)
     return report

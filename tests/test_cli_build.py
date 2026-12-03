@@ -83,3 +83,14 @@ def test_symlinks_and_orphans_are_listed_on_stderr(src, tmp_path, capsys):
 def test_out_or_in_place_is_required_and_exclusive(src, tmp_path):
     assert run(str(src)) == 2
     assert run(str(src), "--out", str(tmp_path / "o"), "--in-place") == 2
+
+
+def test_out_that_is_a_file_exits_2(src, tmp_path, capsys):
+    """A setup failure is one line and exit code 2, not a traceback."""
+    target = tmp_path / "file"
+    target.write_text("x")
+    with pytest.raises(SystemExit) as exit_:
+        main(["build", str(src), "--out", str(target)])
+    assert exit_.value.code == 2
+    err = capsys.readouterr().err.strip()
+    assert err.startswith(f"korvex build: {target}: ") and "\n" not in err
