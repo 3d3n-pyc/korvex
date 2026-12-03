@@ -48,31 +48,18 @@ which sets the fields directly. The built-in path is the fast one.
 
 ## The life of one request, in the built-in server
 
-```
- client
-   |  TCP / Unix socket
-   v
- +-------------------- Rust thread "korvex-server" --------------------+
- | accept_loop (tokio, current-thread runtime)                          |
- |   -> serve_next: one task per connection                             |
- |   -> hyper http1 parses the head (header_read_timeout)               |
- |   -> handle(): trusted-proxy resolve, read the whole body            |
- |        (size limit, timeout), build Pending                          |
- |   -> Shared::push(Event::Request)                                    |
- |        queue (Mutex<VecDeque>) + 1 byte on the wake socketpair       |
- |   -> answer.await        <-------------------------------------+     |
- +---------------------------|--------------------------------- --|-----+
-                             | wake byte                           |
- +---------------------------v------ Python thread (asyncio) ------|-----+
- | loop.add_reader(server.fileno(), take_requests)                  |     |
- |   -> server.take(): drain queue, list of tuples                  |     |
- |   -> handle(...) = _serve_http, started as an eager task         |     |
- |   -> Request._from_server                                        |     |
- |   -> App._respond: before hooks -> _dispatch -> handler          |     |
- |        -> after hooks                                            |     |
- |   -> responder.respond(status, headers, body)  -------------> oneshot  |
- +-----------------------------------------------------------------------+
-   Rust: build the hyper response, write it to the socket.
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant R as Rust thread korvex-server<br/>(tokio, current-thread)
+    participant P as Python thread (asyncio)
+    C->>R: TCP or Unix socket
+    Note over R: accept_loop: one task per connection<br/>hyper parses the head (header_read_timeout)<br/>handle(): trusted proxy, read the whole body<br/>(size limit, timeout), build Pending
+    R->>P: Shared::push(Event::Request)<br/>queue + 1 wake byte on the socketpair
+    Note over R: answer.await
+    Note over P: add_reader wakes take_requests<br/>server.take() drains the queue<br/>_serve_http starts as an eager task<br/>Request._from_server<br/>App._respond: before hooks, _dispatch,<br/>handler, after hooks
+    P->>R: responder.respond(status, headers, body)<br/>through a oneshot channel
+    R->>C: hyper response written to the socket
 ```
 
 Step by step:
