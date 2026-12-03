@@ -224,13 +224,24 @@ How `korvex build SRC` works:
 - **Safe writes.** Files are written to a temporary name and renamed, and
   keep their permissions. Symbolic links are skipped and listed.
 - `--quiet` prints only errors.
+- **Names are reserved.** Next to a file `X`, the names `X.gz`, `X.br` and
+  `X.zst` belong to its compressed copies. `korvex build` replaces or deletes
+  them. Don't keep your own archive under one of these names beside its
+  source. If you serve `data.json` and also keep an archive, keep it
+  elsewhere, for example as `archive/data.json.gz`.
+- **Freshness is by modification time.** A copy is used only if it is not
+  older than its file. Copies that keep old times (`cp -p`, `rsync -t`, some
+  deploy tools) or clock skew can make a stale copy look fresh. Run
+  `korvex build` after you copy files, on the machine or image that serves
+  them.
 
 Run it before you start the server. [`static_url()`](templates.md#static-files-with-a-hash) hashes
 the files Korvex serves, so a build that runs after the server starts leaves
 the hashed URLs out of date.
 
 Don't run it on a templates folder. Minifying could break `{{ }}` and
-`{% %}`, which are not valid HTML or JavaScript.
+`{% %}`, which are not valid HTML or JavaScript. For example, in
+`{% set s = "a    b" %}` the spaces are collapsed, so the page shows different text.
 
 You can also make the files yourself, next to the originals, with any tool.
 For example:
