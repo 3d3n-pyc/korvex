@@ -128,6 +128,18 @@ A request for only part of a file (`Range: bytes=0-999`). It allows resumable do
 
 In Korvex: static files and `Response.file(path, request=request)` answer it with a 206. See [Static files](routes.md#static-files).
 
+## Precompressed file
+
+A copy of a file compressed ahead of time (`app.css.gz`, `app.css.br`), kept next to the original. The server sends it as it is, so no compression runs per request, and it can use the highest level.
+
+In Korvex: `korvex build` writes `.gz` and `.br` files, and `app.static(..., precompressed=True)` serves them. See [Precompressed files](routes.md#precompressed-files).
+
+## Minify
+
+Making HTML, CSS or JavaScript smaller without changing what it does, by removing spaces, comments and the like. Smaller files download faster.
+
+In Korvex: `korvex build` does it with korpress (`pip install "korvex[minify]"`). See [Precompressed files](routes.md#precompressed-files).
+
 ## WebSocket
 
 A connection that stays open so the client and the server can send messages to each other at any time, like a chat.
