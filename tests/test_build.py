@@ -65,11 +65,11 @@ def test_modes_are_kept(src, tmp_path):
 
 
 def test_rejected_js_keeps_its_original_and_is_still_compressed(src, tmp_path):
-    (src / "bad.js").write_text(BAD_JS)
+    (src / "bad.js").write_bytes(BAD_JS.encode())  # bytes: Windows text mode would write \r\n
     out = tmp_path / "out"
     report = build(src, out)
-    assert (out / "bad.js").read_text() == BAD_JS
-    assert gzip.decompress((out / "bad.js.gz").read_bytes()).decode() == BAD_JS
+    assert (out / "bad.js").read_bytes() == BAD_JS.encode()
+    assert gzip.decompress((out / "bad.js.gz").read_bytes()) == BAD_JS.encode()
     assert len(report.errors) == 1 and report.errors[0].startswith("bad.js:1:")
 
 
