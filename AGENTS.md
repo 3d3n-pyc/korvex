@@ -4,7 +4,8 @@ Instructions for AI coding agents working on this repository. To build an
 app *with* Korvex, read `.agents/skills/korvex/SKILL.md`.
 
 Korvex is a Python (ASGI) web framework with a Rust router and HTTP server,
-built with PyO3 and maturin. Read the file-by-file code layout in
+built with PyO3 and maturin. Read how the pieces fit in
+[ARCHITECTURE.md](ARCHITECTURE.md) and the file-by-file code layout in
 [CONTRIBUTING.md](CONTRIBUTING.md) before changing anything.
 
 ## Setup and checks

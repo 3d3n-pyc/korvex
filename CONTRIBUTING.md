@@ -2,6 +2,8 @@
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains.
+For how the pieces fit together (the Rust core, the Python side, the life
+of a request), read [ARCHITECTURE.md](ARCHITECTURE.md) first.
 
 ## Setup
 
