@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0rc8
+
+A faster built-in server, build metadata that follows current PyO3 and
+maturin, and the taskboard example on korbase 0.1.0a6. No API change.
 
 - **Faster: the built-in server's request path, +22% requests/s.** On the
   load-test app with one server core, `server_check` went from about 45,000
@@ -11,7 +14,7 @@
   I/O thread, which had spare time. Output is byte-identical; an app that
   patches `json.dumps` or `JSONEncoder.default` keeps its patch. No API
   change. To update: nothing.
-- **Changed: the taskboard example uses korbase 0.1.0a4.** Its counts,
+- **Changed: the taskboard example uses korbase 0.1.0a6.** Its counts,
   min/max positions and existence checks go through the query builder
   (aggregates and `db.value`); only the search and the reorder stay raw SQL.
   Korvex itself is unchanged.

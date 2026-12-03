@@ -120,7 +120,7 @@ jobs:
         run: |
           uv python install 3.14t
           uv venv --python 3.14t .venv-ft
-          VIRTUAL_ENV=.venv-ft uv pip install -e . pytest hypothesis msgspec pydantic openapi-spec-validator redis 'korbase>=0.1.0a4'
+          VIRTUAL_ENV=.venv-ft uv pip install -e . pytest hypothesis msgspec pydantic openapi-spec-validator redis 'korbase>=0.1.0a6'
 
       - name: Run Python tests
         run: .venv-ft/bin/python -m pytest -W error::RuntimeWarning
