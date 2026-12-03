@@ -15,6 +15,22 @@ or, from Python, `app.run(workers=3)`. On the same CPU cores, it serves 21 to
 The app stays a plain [ASGI](glossary.md#asgi) app: uvicorn, Granian or a serverless platform
 run it too, and Windows needs one of them.
 
+## The korvex command
+
+`korvex` has three subcommands:
+
+- `korvex run TARGET`: serves an app with the built-in server. `TARGET` is
+  `module:attribute` (the attribute defaults to `app`). It takes the
+  [options](#options) below, and `--app-dir DIR` to import the module from
+  another folder.
+- `korvex build SRC`: minifies and precompresses a folder of static files at
+  deploy time, with `--out DIR` or `--in-place`. Minifying needs the `minify`
+  extra and `.br` files the `brotli` extra. See
+  [Precompressed files](routes.md#precompressed-files) and the
+  [Docker build step](deployment.md#3-docker).
+- `korvex agents`: installs the Korvex skill for coding agents in a project
+  (`--dir` picks the folder). See [AI](ai.md).
+
 ## Options
 
 The same in `korvex run` and `app.run()`. In Python, use underscores and

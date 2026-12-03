@@ -26,6 +26,13 @@ added since can still change until 1.0.0. Install with
 pip install --pre korvex
 ```
 
+Optional extras, for example `pip install --pre "korvex[brotli]"`:
+
+- `serve`: uvicorn, to run the app on an ASGI server (Windows needs one).
+- `redis`: the Redis client, for `RedisStore` (rate limiting shared by workers).
+- `brotli`: Brotli compression, for `compress()` and for `korvex build`.
+- `minify`: korpress, so `korvex build` minifies HTML, CSS and JavaScript.
+
 ## Quickstart
 
 ```python
@@ -74,7 +81,7 @@ Also on the [documentation site](https://3d3n-pyc.github.io/korvex/), with
 the API reference. Using an AI coding agent? Run `korvex agents` in your
 project to install a Korvex skill ([more](docs/ai.md)).
 
-- [Routes](docs/routes.md): path parameters, groups, hosts, links, static files.
+- [Routes](docs/routes.md): path parameters, groups, hosts, links, static files, and `korvex build` to minify and precompress them.
 - [Requests and responses](docs/requests-and-responses.md): what a handler gets and returns, streams, Server-Sent Events, background tasks.
 - [Validation](docs/validation.md): typed parameters, JSON bodies, headers, cookies, forms.
 - [Dependencies](docs/dependencies.md): signing in, database connections, shared checks.
@@ -85,7 +92,7 @@ project to install a Korvex skill ([more](docs/ai.md)).
 - [Ready-made middleware](docs/middleware.md): CORS, request IDs, rate limiting, compression.
 - [Sessions and CSRF](docs/sessions.md): signed cookie sessions, flash messages, protection against cross-site forms.
 - [Testing](docs/testing.md)
-- [The built-in server](docs/server.md) and [deployment](docs/deployment.md): nginx, Caddy, Docker, AWS Lambda.
+- [The built-in server](docs/server.md) and [deployment](docs/deployment.md): the `korvex` command, nginx, Caddy, Docker (with a `korvex build` step), AWS Lambda.
 
 [`examples/`](examples/) goes from a few lines to a
 [complete app](examples/taskboard/).

@@ -215,6 +215,6 @@ def test_errors():
 - [Routes](routes.md): groups, hosts, links between routes, static files.
 - [Validation](validation.md): headers, cookies, forms, your own 422 reply.
 - [Testing](testing.md): async tests, WebSockets, replacing dependencies.
-- [Deployment](deployment.md): workers, nginx, Docker.
+- [Deployment](deployment.md): workers, nginx, Docker, and `korvex build` for minified static files.
 - [OpenAPI](openapi.md): `app.docs()` adds a page at `/docs` to try each route.
 - [Glossary](glossary.md): every term used in this guide.

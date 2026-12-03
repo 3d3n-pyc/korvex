@@ -47,7 +47,7 @@ added since can still change until 1.0.0. Install with
 
 Read in order the first time; each page stands alone after.
 
-1. [Routes](routes.md): paths, parameters, groups, hosts, links between routes, static files.
+1. [Routes](routes.md): paths, parameters, groups, hosts, links between routes, static files, and `korvex build` for minified, precompressed ones.
 2. [Validation](validation.md): typed parameters, models, headers, cookies and forms.
 3. [Requests and responses](requests-and-responses.md): what a handler gets and returns, streams, Server-Sent Events, background tasks.
 4. [Templates](templates.md): HTML pages, filters, escaping, hashed static URLs.
@@ -58,8 +58,8 @@ Read in order the first time; each page stands alone after.
 9. [WebSockets](websockets.md)
 10. [OpenAPI and security](openapi.md): the API's description, Swagger UI, sign-in schemes.
 11. [Testing](testing.md)
-12. [The built-in server](server.md): running in production, workers and threads.
-13. [Deployment](deployment.md): behind nginx or Caddy, in Docker, on AWS Lambda or Vercel.
+12. [The built-in server](server.md): the `korvex` command, running in production, workers and threads.
+13. [Deployment](deployment.md): behind nginx or Caddy, in Docker (with a `korvex build` step), on AWS Lambda or Vercel.
 14. [Performance](performance.md): the benchmarks, and how to reproduce them.
 
 Terms you don't know are in the [glossary](glossary.md).
