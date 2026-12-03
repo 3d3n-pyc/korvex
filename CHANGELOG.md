@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Faster: the built-in server's request path, +22% requests/s.** On the
+  load-test app with one server core, `server_check` went from about 45,000
+  to 55,000 requests/s (+23.9% and +22.0% over two runs). `Response.json`
+  calls the C JSON encoder directly instead of going through `json.dumps`'s
+  Python layers (a JSON response is 18% faster in-process: 14.5 µs to
+  11.8 µs), and the built-in server decodes request headers in Rust, on its
+  I/O thread, which had spare time. Output is byte-identical; an app that
+  patches `json.dumps` or `JSONEncoder.default` keeps its patch. No API
+  change. To update: nothing.
 - **Changed: the taskboard example uses korbase 0.1.0a4.** Its counts,
   min/max positions and existence checks go through the query builder
   (aggregates and `db.value`); only the search and the reorder stay raw SQL.
