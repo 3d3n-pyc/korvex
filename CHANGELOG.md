@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0rc9
+
+`korvex build`, to minify and precompress static files at deploy time.
+Nothing changes on the request path.
 
 - **Added: `korvex build`, to minify and precompress static files.**
   `korvex build static --out dist/static` (or `--in-place`) minifies HTML,
