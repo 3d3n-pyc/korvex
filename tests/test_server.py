@@ -1,5 +1,6 @@
 """Tests for the built-in server (App.run), against a real server process."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -27,6 +28,15 @@ def free_port():
         return s.getsockname()[1]
 
 
+def kill_group(process):
+    """Kill the server and the workers it forked, then wait for it."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
+    if process.stdout:
+        process.stdout.close()
+
+
 def start(port, **env):
     process = subprocess.Popen(
         [sys.executable, str(SERVER_APP), str(port)],
@@ -34,6 +44,7 @@ def start(port, **env):
         stderr=subprocess.STDOUT,
         text=True,
         env={**os.environ, **env},
+        start_new_session=True,
     )
     for _ in range(100):
         if process.poll() is not None:
@@ -47,7 +58,7 @@ def start(port, **env):
             return process
         except OSError:
             time.sleep(0.05)
-    process.kill()
+    kill_group(process)
     raise RuntimeError("the server did not start")
 
 
@@ -64,7 +75,7 @@ def server(static_dir):
     process = start(port, STATIC_DIR=str(static_dir))
     yield f"http://127.0.0.1:{port}", process
     if process.poll() is None:
-        process.kill()
+        kill_group(process)
 
 
 def fetch(url, method="GET", data=None, headers=None):
@@ -309,7 +320,7 @@ def strict_server():
     port = free_port()
     process = start(port, MAX_BODY="1000", TIMEOUT="0.5")
     yield port
-    process.kill()
+    kill_group(process)
 
 
 def chunked_post(port, path, chunks):
@@ -411,7 +422,7 @@ def test_forwarded_and_the_forwarded_host_when_the_proxy_sets_them():
         result = json.loads(fetch(f"{base}/client", headers=headers)[2])
         assert result == {"client": ["2001:db8::1", 4711], "scheme": "https", "host": "shop.example"}
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def test_proxy_headers_from_untrusted_addresses_are_ignored():
@@ -428,7 +439,7 @@ def test_proxy_headers_from_untrusted_addresses_are_ignored():
         )
         assert json.loads(body)["host"] == f"127.0.0.1:{port}"
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def test_unix_socket():
@@ -521,7 +532,7 @@ def test_rate_limit_in_the_built_in_server():
         statuses = [fetch(f"http://127.0.0.1:{port}/users/1")[0] for _ in range(4)]
         assert statuses == [200, 200, 200, 429]
     finally:
-        process.kill()
+        kill_group(process)
 
 
 class WebSocketClient:
@@ -707,7 +718,7 @@ def test_websocket_pings_close_clients_that_went_silent():
         assert frame[0] == 8 and int.from_bytes(frame[1][:2], "big") == 1011
         assert time.monotonic() - started < 2
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def cpu_seconds(pid):
@@ -726,6 +737,7 @@ def test_accept_errors_do_not_spin_the_cpu():
         [sys.executable, str(SERVER_APP), str(port)],
         stdout=subprocess.DEVNULL,
         preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64)),
+        start_new_session=True,
     )
     clients = []
     try:
@@ -747,7 +759,7 @@ def test_accept_errors_do_not_spin_the_cpu():
     finally:
         for client in clients:
             client.close()
-        process.kill()
+        kill_group(process)
         process.wait()
 
 
@@ -775,7 +787,7 @@ def test_max_connections_makes_further_clients_wait_for_a_slot():
         second.close()
         third.close()
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def test_negative_max_connections_is_refused():
@@ -801,7 +813,7 @@ def test_max_requests_replaces_workers(workers):
     try:
         assert len(_pids_over_requests(port, 100)) > int(workers)
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def test_negative_max_requests_is_refused():
@@ -820,7 +832,7 @@ def test_max_requests_never_resets_a_fresh_connection():
             assert client.recv(4096).startswith(b"HTTP/1.1 200")
             client.close()
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def test_sigterm_still_serves_a_request_already_on_the_way():
@@ -839,7 +851,7 @@ def test_sigterm_still_serves_a_request_already_on_the_way():
         assert process.wait(timeout=10) is not None
         client.close()
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def test_sigterm_waits_only_briefly_for_a_connection_that_sends_nothing():
@@ -856,7 +868,7 @@ def test_sigterm_waits_only_briefly_for_a_connection_that_sends_nothing():
         assert 0.8 < time.monotonic() - started < 3
         client.close()
     finally:
-        process.kill()
+        kill_group(process)
 
 
 def test_root_path_prefixes_links_and_routes_the_received_path_as_is():
@@ -869,4 +881,4 @@ def test_root_path_prefixes_links_and_routes_the_received_path_as_is():
         for path in ("/api/link", "/api/admin", "/api%2Fadmin"):
             assert fetch(base + path)[2] != b"admin"
     finally:
-        process.kill()
+        kill_group(process)
