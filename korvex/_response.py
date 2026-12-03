@@ -35,15 +35,25 @@ _SSE_HEADERS = (
 )
 
 
+def _is_stdlib(func: Any, module: str) -> bool:
+    """Tell whether `func` is still the standard library's own (not patched before Korvex loaded)."""
+    return getattr(func, "__module__", None) == module
+
+
 def _plain_dumps() -> Callable[[Any], str]:
     """Return a `json.dumps(data)` equivalent, skipping its per-call setup when the C encoder allows."""
     make = getattr(json.encoder, "c_make_encoder", None)
-    if make is None:
+    stdlib_dumps, stdlib_default = json.dumps, json.JSONEncoder.default
+    if make is None or not _is_stdlib(stdlib_dumps, "json") or not _is_stdlib(stdlib_default, "json.encoder"):
         return json.dumps
     default = json.JSONEncoder().default
     ascii_encoder = json.encoder.encode_basestring_ascii
 
     def dumps(data: Any) -> str:
+        # Apps that patch json.dumps or JSONEncoder.default (to serialize dates,
+        # say) still get their patch: the fast path is only for the stdlib's.
+        if json.dumps is not stdlib_dumps or json.JSONEncoder.default is not stdlib_default:
+            return json.dumps(data)
         # A fresh encoder and markers dict on every call: a shared markers dict
         # would report false "Circular reference" errors on free-threaded 3.14t.
         return "".join(make({}, default, ascii_encoder, None, ": ", ", ", False, False, True)(data, 0))

@@ -230,3 +230,25 @@ def test_response_json_subclass_goes_through_init():
 def test_response_json_custom_headers_keep_their_content_type():
     response = Response.json({}, headers=[("Content-Type", "application/x+json"), ("X-A", "1")])
     assert response.headers.get_all("Content-Type") == ["application/x+json"]
+
+
+def test_response_json_honours_a_patched_encoder_default(monkeypatch):
+    """Apps that patch JSONEncoder.default (to serialize dates, say) keep their patch."""
+    import datetime
+    import json
+
+    original = json.JSONEncoder.default
+
+    def default(self, o):
+        return o.isoformat() if isinstance(o, datetime.date) else original(self, o)
+
+    monkeypatch.setattr(json.JSONEncoder, "default", default)
+    assert Response.json({"d": datetime.date(2026, 1, 2)}).body == b'{"d": "2026-01-02"}'
+
+
+def test_response_json_honours_a_patched_dumps(monkeypatch):
+    """Apps that replace json.dumps keep their replacement."""
+    import json
+
+    monkeypatch.setattr(json, "dumps", lambda data: '"patched"')
+    assert Response.json({"a": 1}).body == b'"patched"'
