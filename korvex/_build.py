@@ -143,7 +143,8 @@ def _write_atomic(target: Path, data: bytes, mode: int) -> None:
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
-            os.fchmod(f.fileno(), mode)
+        # By path, not os.fchmod: Windows only has fchmod from Python 3.13.
+        os.chmod(name, mode)
         os.replace(name, target)
     except BaseException:
         if os.path.lexists(name):

@@ -72,6 +72,7 @@ def test_in_place_rewrites_the_source(src):
     assert len((src / "app.css").read_text()) < len(CSS) and (src / "app.css.gz").is_file()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need extra rights on Windows")
 def test_symlinks_and_orphans_are_listed_on_stderr(src, tmp_path, capsys):
     (src / "link.css").symlink_to(src / "app.css")
     (src / "old.css.gz").write_bytes(b"x")
