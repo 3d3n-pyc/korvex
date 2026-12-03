@@ -14,6 +14,8 @@ from korvex._build import build
 from korvex.testing import TestClient
 
 GIL_ON = getattr(sys, "_is_gil_enabled", lambda: True)()
+# Symlinks need extra rights on Windows, and Unix file modes don't apply there.
+unix_only = pytest.mark.skipif(sys.platform == "win32", reason="symlinks and file modes are Unix features")
 CSS = "body {\n    color : red ;\n    margin : 0 ;\n}\n\n/* note */\n" * 60
 JS = "function  add ( a , b ) {\n    // sum\n    return a + b ;\n}\n\n" * 50
 HTML = "<html>\n  <body>\n    <!-- hi -->\n    <p>  hello   world  </p>\n  </body>\n</html>\n" * 30
@@ -53,6 +55,7 @@ def test_out_dir_minifies_and_leaves_the_source(src, tmp_path):
     assert report.errors == [] and report.bytes_after < report.bytes_before
 
 
+@unix_only
 def test_modes_are_kept(src, tmp_path):
     (src / "app.css").chmod(0o640)
     out = tmp_path / "out"
@@ -162,6 +165,7 @@ def test_missing_source_is_refused(tmp_path):
         build(tmp_path / "nope", None)
 
 
+@unix_only
 def test_symlinks_are_skipped_and_reported(src, tmp_path):
     (src / "link.css").symlink_to(src / "app.css")
     (src / "linkdir").symlink_to(src / "sub", target_is_directory=True)
@@ -232,6 +236,7 @@ def test_in_place_minify_removes_zst(tmp_path):
     assert not (root / "app.css.zst").exists()
 
 
+@unix_only
 def test_out_never_writes_through_links(tmp_path):
     """A symlink or hard link at the target is replaced, not written through."""
     root, out, victim = tmp_path / "s", tmp_path / "o", tmp_path / "victim.txt"
@@ -248,6 +253,7 @@ def test_out_never_writes_through_links(tmp_path):
     assert (out / "b.txt").read_text() == "new"
 
 
+@unix_only
 def test_out_refuses_symlinked_folder_and_directory_target(tmp_path):
     """A symlinked folder or a folder in place of a file is an error, nothing is written."""
     root, out, elsewhere = tmp_path / "s", tmp_path / "o", tmp_path / "else"
@@ -263,7 +269,8 @@ def test_out_refuses_symlinked_folder_and_directory_target(tmp_path):
     assert list(elsewhere.iterdir()) == []
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores permissions")
+@unix_only
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root ignores permissions")
 def test_unreadable_file_is_an_error_and_run_continues(tmp_path):
     """An unreadable file is recorded as `path: reason`; the others are still built."""
     root = tmp_path / "s"
