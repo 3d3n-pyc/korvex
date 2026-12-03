@@ -1757,12 +1757,33 @@ wheels = [
 ]
 
 [[package]]
+name = "korpress"
+version = "0.1.0a1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/66/55/fc048d370d89ab7ffe24d5060ec71e912bd266205e23c4a0b6510c49b60c/korpress-0.1.0a1.tar.gz", hash = "sha256:023d820f51929add4c95ca4a2496e31ab917a7925cd7ba52e0a83f66a76395d9", size = 156011, upload-time = "2026-12-03T13:43:48.578Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/56/b66b02f0268b4116dc14d112703721b036613c990163b6b532290425ba6c/korpress-0.1.0a1-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:f978a35136a23bb23bdc044cbd61aa95a8bac290c1b032d9630ef9ded0a94ae1", size = 237519, upload-time = "2026-12-03T13:43:37.233Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/a9/6ad1fb6aa554170f8cb104f8dcba72ff0408f45e82c88f94f6d7ac905bcb/korpress-0.1.0a1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:d48029e359764e8cfec62a2a4a5a7a92ab03d246e31504cc805a69b5fb8c94a8", size = 230358, upload-time = "2026-12-03T13:43:38.504Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/3b/d4883421ae4b4578662205779ad0ebda2778cc3c17979794b41efe26fe68/korpress-0.1.0a1-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:daf7d4da4ea6b809797c70195dbda0126c63c4a3e903a734a8847f560388357d", size = 236688, upload-time = "2026-12-03T13:43:39.76Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/b8/d509d46d56b7ba709cb0e2d9ee3f5728764aba22375d0eb09adcf70682c1/korpress-0.1.0a1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b009d5264bd25089c899224d9aa1d81c577970b1f55ceb6249a1cc07726286b4", size = 243792, upload-time = "2026-12-03T13:43:40.846Z" },
+    { url = "https://files.pythonhosted.org/packages/fb/81/0a9b793b1519d568ed14bfd1c469fba4b609ab52687f6e023379bacf1398/korpress-0.1.0a1-cp310-abi3-win_amd64.whl", hash = "sha256:9b6ea4430356b4a2e4ec69e08829373037d1d3284578e7aed1dca2b1b367c02d", size = 161223, upload-time = "2026-12-03T13:43:41.899Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/59/90c9e0059d0421cd893d0783b7992784cfb70523735c683aa9c3b82a317a/korpress-0.1.0a1-cp314-cp314t-macosx_10_12_x86_64.whl", hash = "sha256:94f6995744625806a0fdc30eebdfe05fb437524293670370fd9e540138ac14f5", size = 236808, upload-time = "2026-12-03T13:43:42.954Z" },
+    { url = "https://files.pythonhosted.org/packages/25/c6/904a56e5e76acdeac3b1389b857be92dfbb9fbab1d3a4e03ff3e0977b8c3/korpress-0.1.0a1-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:d57bd86309db8249499b092c73a04e0fcea1b40dcb346c1096fb31efbe2fd1ad", size = 227749, upload-time = "2026-12-03T13:43:44.102Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/dc/d348951cc39165509f66703ed73b29f2e714770a9e3574722336eca9bcf0/korpress-0.1.0a1-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:237e4fe62ef1ac9510cb274447afcf9cb6e3c1dec6915cd28a4755865ea9d881", size = 235087, upload-time = "2026-12-03T13:43:45.146Z" },
+    { url = "https://files.pythonhosted.org/packages/85/61/42a533da27f59d1b3a5447864ab3c8dbf92390671d8dc8dfa93eb4855cc6/korpress-0.1.0a1-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:187824e7a4ce0116c5286f52623b5a471b3553ea2ca6f32416046613cfae85dd", size = 242106, upload-time = "2026-12-03T13:43:46.21Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/f0/5a7a5516c200ca445b89cd45d6a071388b1893deb518e03067fca28b4687/korpress-0.1.0a1-cp314-cp314t-win_amd64.whl", hash = "sha256:a522169f708a915422598b2cfa03050e1a0e4d4015789ac9a27e3a2f70bd505f", size = 158773, upload-time = "2026-12-03T13:43:47.588Z" },
+]
+
+[[package]]
 name = "korvex"
 source = { editable = "." }
 
 [package.optional-dependencies]
 brotli = [
     { name = "brotli" },
+]
+minify = [
+    { name = "korpress" },
 ]
 redis = [
     { name = "redis" },
@@ -1799,6 +1820,7 @@ dev = [
     { name = "hypothesis", version = "6.168.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "hypothesis", version = "6.170.15", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "korbase" },
+    { name = "korpress" },
     { name = "maturin" },
     { name = "msgspec" },
     { name = "openapi-spec-validator" },
@@ -1821,10 +1843,11 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "brotli", marker = "extra == 'brotli'", specifier = ">=1.1" },
+    { name = "korpress", marker = "extra == 'minify'", specifier = ">=0.1.0a1" },
     { name = "redis", marker = "extra == 'redis'", specifier = ">=5" },
     { name = "uvicorn", marker = "extra == 'serve'", specifier = ">=0.30" },
 ]
-provides-extras = ["brotli", "redis", "serve"]
+provides-extras = ["brotli", "minify", "redis", "serve"]
 
 [package.metadata.requires-dev]
 bench = [
@@ -1851,6 +1874,7 @@ dev = [
     { name = "coverage", specifier = ">=7.10" },
     { name = "hypothesis", specifier = ">=6.140" },
     { name = "korbase", specifier = ">=0.1.0a6" },
+    { name = "korpress", specifier = ">=0.1.0a1" },
     { name = "maturin", specifier = ">=1.14,<2.0" },
     { name = "msgspec", specifier = ">=0.20.0" },
     { name = "openapi-spec-validator", specifier = ">=0.7.2" },

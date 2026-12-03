@@ -49,6 +49,7 @@ korvex = "korvex._cli:main"
 serve = ["uvicorn>=0.30"]
 redis = ["redis>=5"]
 brotli = ["brotli>=1.1"]
+minify = ["korpress>=0.1.0a1"]  # `korvex build` minifies HTML, CSS and JS with it
 
 [tool.maturin]
 module-name = "korvex._core"
@@ -60,6 +61,7 @@ dev = [
     "coverage>=7.10",
     "hypothesis>=6.140",
     "korbase>=0.1.0a6",  # the taskboard example's tests run in CI
+    "korpress>=0.1.0a1",  # `korvex build` tests
     "maturin>=1.14,<2.0",
     "msgspec>=0.20.0",
     "openapi-spec-validator>=0.7.2",
