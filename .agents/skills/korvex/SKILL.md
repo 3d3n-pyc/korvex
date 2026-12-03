@@ -219,6 +219,12 @@ def test_tasks():
   free-threaded Python.
 - Any ASGI server works too (uvicorn, Granian), and is required on
   Windows.
+- Before deploying, `korvex build static --out dist/static` minifies HTML,
+  CSS and JS (`pip install "korvex[minify,brotli]"`) and writes `.gz` and
+  `.br` files. Serve them with
+  `app.static("/static", "dist/static", precompressed=True)`. Run it before
+  the server starts (hashed `static_url()` reads the served files), and
+  never on a templates folder.
 - In production, put it behind a reverse proxy (nginx, Caddy) for HTTPS,
   and set `--forwarded-allow-ips` to the proxy's address.
 - The built-in server answers bodies over 1 MiB with a 413: `--max-body`,

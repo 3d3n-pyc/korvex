@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Added: `korvex build`, to minify and precompress static files.**
+  `korvex build static --out dist/static` (or `--in-place`) minifies HTML,
+  CSS and JavaScript with korpress (`pip install "korvex[minify]"`), then
+  writes `.gz` files, and `.br` files with `korvex[brotli]`, next to text
+  files of 1 KiB or more when they are smaller. Serve the result with
+  `app.static("/static", "dist/static", precompressed=True)`. `--no-minify`,
+  `--no-compress` and `--quiet` turn steps off. A file korpress rejects keeps
+  its original and the command exits with 1. Run it before starting the
+  server, and never on a templates folder. On the taskboard example's static
+  folder: 15 files, 14 minified, 78309 to 60832 bytes. To update: nothing,
+  it is a new command.
+
 ## 1.0.0rc8
 
 A faster built-in server, build metadata that follows current PyO3 and
