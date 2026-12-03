@@ -76,11 +76,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         description="Installs Korvex's agent skill in a project: .agents/skills/korvex and .claude/skills/korvex.",
     )
     agents.add_argument("--dir", default=".", help="the project directory (default: current directory)")
+    _add_build_parser(commands)
     args = parser.parse_args(argv)
 
     if args.command == "agents":
         install_skill(Path(args.dir))
         return
+    if args.command == "build":
+        sys.exit(_run_build(args))
     app = load(args.target, args.app_dir)
     app.run(
         args.host,
@@ -99,6 +102,54 @@ def main(argv: Sequence[str] | None = None) -> None:
         max_requests=args.max_requests,
         root_path=args.root_path,
     )
+
+
+def _add_build_parser(commands) -> None:
+    """Adds the `build` subcommand to the command line."""
+    build = commands.add_parser(
+        "build",
+        help="minify and pre-compress static files",
+        description=(
+            "Prepares a folder of static files (HTML, CSS, JS...) for deployment: minifies them and writes "
+            ".gz and .br copies next to each file, so the server can send them without compressing on every "
+            "request. Run it once at deploy time, not while developing.\n\n"
+            "Example: korvex build static --out dist\n\n"
+            "Minifying needs korpress (pip install 'korvex[minify]'); .br files need brotli "
+            "(pip install 'korvex[brotli]'). Both are optional: without one, that step is skipped with a note."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    build.add_argument("src", help="the folder of static files to build")
+    where = build.add_mutually_exclusive_group(required=True)
+    where.add_argument("--out", help="write the result to this folder, leaving the source untouched")
+    where.add_argument("--in-place", action="store_true", help="rewrite the files in the source folder itself")
+    build.add_argument("--no-minify", action="store_true", help="do not minify the files")
+    build.add_argument("--no-compress", action="store_true", help="do not write .gz and .br files")
+    build.add_argument("--quiet", action="store_true", help="do not print the summary line")
+
+
+def _run_build(args: argparse.Namespace) -> int:
+    """Runs `korvex build` and returns the exit code: 0 done, 1 some file failed, 2 bad path."""
+    from korvex._build import build
+
+    out = None if args.in_place else Path(args.out)
+    try:
+        report = build(Path(args.src), out, minify=not args.no_minify, compress=not args.no_compress)
+    except ValueError as error:
+        print(f"korvex build: {error}", file=sys.stderr)
+        return 2
+    except OSError as error:
+        print(f"korvex build: {error.filename or out or args.src}: {error.strerror or error}", file=sys.stderr)
+        return 2
+    for line in (*report.errors, *report.notes):
+        print(line, file=sys.stderr)
+    for path in report.symlinks:
+        print(f"{path}: symlink skipped", file=sys.stderr)
+    for path in report.orphans:
+        print(f"{path}: orphan file (no source file)", file=sys.stderr)
+    if not args.quiet:
+        print(report.summary())
+    return 1 if report.errors else 0
 
 
 def install_skill(project: Path) -> None:

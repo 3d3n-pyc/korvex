@@ -42,7 +42,7 @@ jobs:
       - name: Test wheel
         run: |
           python3 -m venv test-env
-          test-env/bin/pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6'
+          test-env/bin/pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6' 'korpress>=0.1.0a1'
           test-env/bin/pytest tests/ -v
       - uses: actions/upload-artifact@v7
         with:
@@ -74,7 +74,7 @@ jobs:
       - name: Test wheel
         run: |
           python3 -m venv test-env
-          test-env/bin/pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6'
+          test-env/bin/pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6' 'korpress>=0.1.0a1'
           test-env/bin/pytest tests/ -v
       - uses: actions/upload-artifact@v7
         with:
@@ -100,7 +100,7 @@ jobs:
         shell: bash
         run: |
           python -m venv test-env
-          test-env/Scripts/pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6'
+          test-env/Scripts/pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6' 'korpress>=0.1.0a1'
           test-env/Scripts/pytest tests/ -v
       - uses: actions/upload-artifact@v7
         with:
@@ -128,7 +128,7 @@ jobs:
       - name: Test sdist
         run: |
           python3 -m venv test-env
-          test-env/bin/pip install --quiet dist/*.tar.gz pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6'
+          test-env/bin/pip install --quiet dist/*.tar.gz pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6' 'korpress>=0.1.0a1'
           test-env/bin/pytest tests/ -v
       - uses: actions/upload-artifact@v7
         with:
@@ -173,7 +173,7 @@ jobs:
         run: |
           "${{ steps.python.outputs.python-path }}" -m venv test-env
           bin=test-env/bin; [ -d test-env/Scripts ] && bin=test-env/Scripts
-          $bin/python -m pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6'
+          $bin/python -m pip install --quiet dist/*.whl pytest hypothesis msgspec pydantic 'korbase>=0.1.0a6' 'korpress>=0.1.0a1'
           $bin/python -c "import sys; assert not sys._is_gil_enabled(), 'the GIL is on'"
           $bin/pytest tests/ -v -W error::RuntimeWarning
       - uses: actions/upload-artifact@v7

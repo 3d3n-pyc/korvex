@@ -185,8 +185,66 @@ inside. To serve `app.css.gz` as CSS, use `precompressed=True` below.
 ### Precompressed files
 
 `app.static("/static", "public", precompressed=True)` serves compressed copies
-made ahead of time. Korvex never creates them, so generate them with your
-build, next to the originals, in the static directory:
+made ahead of time. Korvex never creates them while serving. Make them with
+`korvex build`, which also minifies your HTML, CSS and JavaScript:
+
+```sh
+pip install "korvex[minify,brotli]"
+korvex build static --out dist/static
+```
+
+```python
+app.static("/static", "dist/static", precompressed=True)
+```
+
+On the taskboard example's static folder, the build prints
+`15 files, 14 minified, 13 gzip and 13 brotli written, 78309 -> 60832 bytes`.
+
+How `korvex build SRC` works:
+
+- **Where it writes.** Give `--out DIR` to copy the result into a new
+  folder and leave `SRC` as it is, or `--in-place` to change `SRC` itself.
+  `--out` can't be inside `SRC`, and `SRC` can't be inside `--out`.
+- **Minify.** `.html`, `.htm`, `.css`, `.js`, `.mjs` and `.cjs` files go
+  through [korpress](https://pypi.org/project/korpress/), installed with
+  `korvex[minify]`. Files named `*.min.*` are skipped. A result is kept only
+  if it is smaller. If korpress rejects a file, that file keeps its original,
+  the other files are still built, and the command exits with status 1.
+  `--no-minify` turns this step off.
+- **Compress.** Text files of 1 KiB or more (the types above, plus `.json`,
+  `.map`, `.svg`, `.xml`, `.txt`, `.webmanifest` and `.wasm`) get a `.gz`
+  file (gzip level 9, the same bytes on every run), and a `.br` file when
+  `korvex[brotli]` is installed. A variant is written only if it is smaller
+  than the original. `--no-compress` turns this step off. Korvex serves
+  `.zst` files too, but `korvex build` doesn't make them.
+- **Every run starts fresh.** Variants are rebuilt each time, and one that is
+  no longer worth keeping (the file shrank under 1 KiB, say) is deleted. A
+  `.gz`, `.br` or `.zst` file with no original next to it is reported, never
+  deleted.
+- **Safe writes.** Files are written to a temporary name and renamed, and
+  keep their permissions. Symbolic links are skipped and listed.
+- `--quiet` prints only errors.
+- **Names are reserved.** Next to a file `X`, the names `X.gz`, `X.br` and
+  `X.zst` belong to its compressed copies. `korvex build` replaces or deletes
+  them. Don't keep your own archive under one of these names beside its
+  source. If you serve `data.json` and also keep an archive, keep it
+  elsewhere, for example as `archive/data.json.gz`.
+- **Freshness is by modification time.** A copy is used only if it is not
+  older than its file. Copies that keep old times (`cp -p`, `rsync -t`, some
+  deploy tools) or clock skew can make a stale copy look fresh. Run
+  `korvex build` after you copy files, on the machine or image that serves
+  them.
+
+Run it before you start the server. [`static_url()`](templates.md#static-files-with-a-hash) hashes
+the files Korvex serves, so a build that runs after the server starts leaves
+the hashed URLs out of date.
+
+Don't run it on a templates folder. Minifying could break `{{ }}` and
+`{% %}`, which are not valid HTML or JavaScript. For example, in
+`{% set s = "a    b" %}` the spaces are collapsed, so the page shows different text.
+
+You can also make the files yourself, next to the originals, with any tool.
+For example:
 
 ```sh
 find static -type f \( -name '*.css' -o -name '*.js' -o -name '*.svg' -o -name '*.html' \) -exec zstd -19 -kf {} \; -exec brotli -q 11 -kf {} \; -exec gzip -9 -kf {} \;

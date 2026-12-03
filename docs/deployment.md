@@ -64,6 +64,8 @@ Before you open the app to real traffic:
   connections) and raise or lower them for your app.
 - Raise the file descriptor limit if you expect many clients:
   [File descriptors](#file-descriptors).
+- Minify and precompress static files at build time with `korvex build`:
+  [Docker](#3-docker).
 
 ## Default limits
 
@@ -217,6 +219,24 @@ CMD ["korvex", "run", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 `requirements.txt` contains `korvex`. Wheels exist for Linux x86_64 and
 ARM64, so the image builds on both.
+
+To minify and precompress your static files, add a build step. It runs once,
+when the image is built, so the server does no compression work per request:
+
+```dockerfile
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt "korvex[minify,brotli]"
+
+COPY main.py .
+COPY static static
+RUN korvex build static --in-place
+```
+
+In `main.py`, serve them with `app.static("/static", "static",
+precompressed=True)`. Run the build before the server starts: hashed
+`static_url()` links are computed from the files the server sees. In CI,
+the same line works as a step before you package the app. See
+[Precompressed files](routes.md#precompressed-files).
 
 - Set `--workers` to about 3/4 of the container's CPUs (the default, 1, fits
   a single CPU).
