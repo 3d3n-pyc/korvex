@@ -169,3 +169,86 @@ def test_websocket_accept_takes_a_dict_of_headers():
 
     with TestClient(app) as client, client.websocket("/ws") as connection:
         assert connection.headers["x-room"] == "lobby"
+
+
+_JSON_CORPUS = [
+    {"a": [1, 2.5, {"b": None, "c": True}], "é": 'ü€\n"', "": {}},
+    [],
+    {},
+    [[], {}, [[]]],
+    "héllo",
+    "",
+    0,
+    -3,
+    1.5,
+    True,
+    False,
+    None,
+    10**40,
+    [float("nan"), float("inf"), float("-inf")],
+    {"1": 1, 2: "two", None: 0},
+]
+
+
+@pytest.mark.parametrize("data", _JSON_CORPUS)
+def test_response_json_matches_json_dumps(data):
+    import json
+
+    response = Response.json(data)
+    assert response.body == json.dumps(data).encode()
+    assert response.status == 200
+    assert response.headers.get_all("Content-Type") == ["application/json"]
+
+
+def test_response_json_circular_reference_raises_value_error():
+    data = []
+    data.append(data)
+    with pytest.raises(ValueError, match="Circular reference"):
+        Response.json(data)
+    assert Response.json([1]).body == b"[1]"
+
+
+def test_response_json_unserialisable_raises_type_error():
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        Response.json({"a": object()})
+
+
+def test_response_json_subclass_goes_through_init():
+    class Mine(Response):
+        __slots__ = ("seen",)
+
+        def __init__(self, body=b"", *, status=200, headers=()):
+            super().__init__(body, status=status, headers=headers)
+            self.seen = True
+
+    response = Mine.json({"a": 1}, status=201)
+    assert isinstance(response, Mine) and response.seen
+    assert (response.status, response.body) == (201, b'{"a": 1}')
+    assert response.headers.get_all("Content-Type") == ["application/json"]
+
+
+def test_response_json_custom_headers_keep_their_content_type():
+    response = Response.json({}, headers=[("Content-Type", "application/x+json"), ("X-A", "1")])
+    assert response.headers.get_all("Content-Type") == ["application/x+json"]
+
+
+def test_response_json_honours_a_patched_encoder_default(monkeypatch):
+    """Apps that patch JSONEncoder.default (to serialize dates, say) keep their patch."""
+    import datetime
+    import json
+
+    original = json.JSONEncoder.default
+
+    def default(self, o):
+        return o.isoformat() if isinstance(o, datetime.date) else original(self, o)
+
+    monkeypatch.setattr(json.JSONEncoder, "default", default)
+    assert Response.json({"d": datetime.date(2026, 1, 2)}).body == b'{"d": "2026-01-02"}'
+
+
+def test_response_json_honours_a_patched_dumps(monkeypatch):
+    """Apps that replace json.dumps keep their replacement."""
+    import json
+
+    monkeypatch.setattr(json, "dumps", lambda data: '"patched"')
+    assert Response.json({"a": 1}).body == b'"patched"'

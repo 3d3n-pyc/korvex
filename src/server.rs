@@ -34,7 +34,7 @@ use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyList};
+use pyo3::types::{PyBytes, PyList, PyString};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch};
@@ -358,7 +358,7 @@ impl Server {
                     request.method,
                     request.path,
                     PyBytes::new(py, &request.query),
-                    header_list(py, &request.headers)?,
+                    text_header_list(py, &request.headers)?,
                     PyBytes::new(py, &request.body),
                     request.client,
                     request.scheme,
@@ -557,6 +557,32 @@ fn header_list<'py>(py: Python<'py>, headers: &Headers) -> PyResult<Bound<'py, P
         list.append((PyBytes::new(py, name), PyBytes::new(py, value)))?;
     }
     Ok(list)
+}
+
+/// Request headers as `(str, str)` pairs, decoded here so Python doesn't
+/// build two bytes objects and decode them for every header of every request.
+fn text_header_list<'py>(py: Python<'py>, headers: &Headers) -> PyResult<Bound<'py, PyList>> {
+    let list = PyList::empty(py);
+    for (name, value) in headers {
+        list.append((latin1_str(py, name), latin1_str(py, value)))?;
+    }
+    Ok(list)
+}
+
+/// Bytes as a Python `str` the way `bytes.decode("latin-1")` does: each
+/// byte is the code point of the same value. Pure ASCII, nearly always the
+/// case, is copied as is.
+fn latin1_str<'py>(py: Python<'py>, bytes: &[u8]) -> Bound<'py, PyString> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) if bytes.is_ascii() => PyString::new(py, text),
+        _ => PyString::new(py, &latin1_to_string(bytes)),
+    }
+}
+
+/// Latin-1 bytes as a Rust string (every byte maps to the code point of the
+/// same value).
+fn latin1_to_string(bytes: &[u8]) -> String {
+    bytes.iter().map(|&byte| char::from(byte)).collect()
 }
 
 /// The listening socket as handed over by Python, before tokio takes it.
@@ -840,4 +866,17 @@ pub fn plain(status: StatusCode, text: &'static str) -> Response<ResponseBody> {
         hyper::header::HeaderValue::from_static("text/plain; charset=utf-8"),
     );
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::latin1_to_string;
+
+    #[test]
+    fn latin1_maps_each_byte_to_its_code_point() {
+        assert_eq!(latin1_to_string(b"abc"), "abc");
+        assert_eq!(latin1_to_string(&[0x63, 0x61, 0x66, 0xe9]), "caf\u{e9}");
+        assert_eq!(latin1_to_string(&[0x80, 0xff]), "\u{80}\u{ff}");
+        assert_eq!(latin1_to_string(b""), "");
+    }
 }

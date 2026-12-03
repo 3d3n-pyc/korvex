@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import json.encoder
 import logging
 import mimetypes
 import os
@@ -32,6 +33,41 @@ _SSE_HEADERS = (
     ("Cache-Control", "no-cache"),
     ("X-Accel-Buffering", "no"),
 )
+
+
+def _is_stdlib(func: Any, module: str) -> bool:
+    """Tell whether `func` is still the standard library's own (not patched before Korvex loaded)."""
+    return getattr(func, "__module__", None) == module
+
+
+def _plain_dumps() -> Callable[[Any], str]:
+    """Return a `json.dumps(data)` equivalent, skipping its per-call setup when the C encoder allows."""
+    make = getattr(json.encoder, "c_make_encoder", None)
+    stdlib_dumps, stdlib_default = json.dumps, json.JSONEncoder.default
+    if make is None or not _is_stdlib(stdlib_dumps, "json") or not _is_stdlib(stdlib_default, "json.encoder"):
+        return json.dumps
+    default = json.JSONEncoder().default
+    ascii_encoder = json.encoder.encode_basestring_ascii
+
+    def dumps(data: Any) -> str:
+        # Apps that patch json.dumps or JSONEncoder.default (to serialize dates,
+        # say) still get their patch: the fast path is only for the stdlib's.
+        if json.dumps is not stdlib_dumps or json.JSONEncoder.default is not stdlib_default:
+            return json.dumps(data)
+        # A fresh encoder and markers dict on every call: a shared markers dict
+        # would report false "Circular reference" errors on free-threaded 3.14t.
+        return "".join(make({}, default, ascii_encoder, None, ": ", ", ", False, False, True)(data, 0))
+
+    sample = {"a": [1, 2.5, None, "\u00e9", float("nan")]}
+    try:  # the arguments differ between Python versions: check once, here
+        if dumps(sample) != json.dumps(sample):
+            return json.dumps
+    except Exception:
+        return json.dumps
+    return dumps
+
+
+_dumps = _plain_dumps()
 
 
 class Headers:
@@ -120,7 +156,14 @@ class Response:
     @classmethod
     def json(cls, data: Any, *, status: int = 200, headers: HeaderItems = ()) -> Response:
         """An `application/json` response (unless `headers` sets Content-Type); `data` is anything `json.dumps` takes."""
-        return cls._with_type(json.dumps(data), "application/json", status, headers)
+        body = _dumps(data)
+        if cls is Response and not headers:  # the usual case: skip `__init__` and its checks
+            response = cls.__new__(cls)
+            response.status = status
+            response.headers = Headers._trusted([("Content-Type", "application/json")])
+            response.body = body.encode()
+            return response
+        return cls._with_type(body, "application/json", status, headers)
 
     @classmethod
     def redirect(cls, location: str, *, status: int = 302, headers: HeaderItems = ()) -> Response:
