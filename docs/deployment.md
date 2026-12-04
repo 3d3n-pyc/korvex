@@ -1,18 +1,32 @@
 # Deploying a Korvex app
 
+This page shows how to put a Korvex app on a real server or a hosting
+platform. An `App` runs on Korvex's built-in server (Linux and macOS) or on
+any [ASGI](glossary.md#asgi) server, including serverless platforms.
+
+The simplest way to run it, on your own machine or server:
+
+```sh
+pip install --pre korvex
+korvex run main:app --workers 3
+```
+
+This starts the built-in server on the `app` in your `main.py`, with 3
+worker processes. For real traffic, put a reverse proxy in front, as in the
+sections below.
+
 On this page:
 
 - [Production checklist](#production-checklist)
-- [Default limits](#default-limits)
 - [1. Built-in server behind a reverse proxy](#1-built-in-server-behind-a-reverse-proxy)
 - [2. uvicorn behind a reverse proxy](#2-uvicorn-behind-a-reverse-proxy)
 - [3. Docker](#3-docker)
 - [4. AWS Lambda](#4-aws-lambda)
 - [5. Vercel](#5-vercel)
-- [Running in production](#running-in-production): keep-alive timeouts, Kubernetes, logging, health route, blocking code, file descriptors
+- [Running in production](#running-in-production): logging, blocking code, health route
+- [In depth](#in-depth): default limits, keep-alive timeouts, Kubernetes, file descriptors
 
-An `App` runs on Korvex's built-in server (Linux and macOS) or on any
-ASGI server, including serverless platforms. The files are in
+The files are in
 [`examples/deploy/`](https://github.com/3d3n-pyc/korvex/tree/main/examples/deploy), around a small
 [`main.py`](https://github.com/3d3n-pyc/korvex/blob/main/examples/deploy/main.py).
 
@@ -24,8 +38,9 @@ ASGI server, including serverless platforms. The files are in
 | [AWS Lambda](#4-aws-lambda) | Serverless on AWS | Locally: handler called with an API Gateway event, not on AWS |
 | [Vercel](#5-vercel) | Serverless on Vercel | Yes, deployed and tested |
 
-With your own server, put a reverse proxy in front: it handles HTTPS,
-HTTP/2 and HTTP/3, then forwards each request to Korvex in HTTP/1.1.
+With your own server, put a [reverse proxy](glossary.md#reverse-proxy) in
+front: it handles HTTPS, HTTP/2 and HTTP/3, then forwards each request to
+Korvex in HTTP/1.1.
 
 If the proxy serves the app under a path prefix (`example.com/api/`), give
 Korvex that prefix so links come out right: `--root-path /api` for uvicorn
@@ -67,38 +82,19 @@ Before you open the app to real traffic:
 - Minify and precompress static files at build time with `korvex build`:
   [Docker](#3-docker).
 
-## Default limits
-
-The built-in server's limits, with what a client sees when it goes over.
-Set them with the CLI flag, or the keyword of `app.run()`:
-
-| Limit | Default | The client sees |
-|---|---|---|
-| Request body: `--max-body`, `max_body=` (a route can set its own) | 1 MiB (1,048,576 bytes) | `413`. A WebSocket message over it closes the connection. |
-| Read time: `--read-timeout`, `read_timeout=` | 30 seconds | A body that takes longer gets a `408`. Headers that take longer, or an idle keep-alive connection, are closed with no response. |
-| Request headers (not an option) | More than 100 headers, or about 400 KB of them | `431`, and the connection closes. |
-| Stop time: `--graceful-timeout`, `graceful_timeout=` | 30 seconds | After a SIGTERM or Ctrl+C, requests still running when it ends are cut off. |
-| WebSocket ping: `--ws-ping-interval`, `ws_ping_interval=` | 20 seconds (`0`: off) | A client that doesn't answer by the next ping is closed. |
-| Connections: `--max-connections`, `max_connections=` | `0` (no limit), per worker and thread | New clients wait in the listen backlog until a connection closes; they aren't refused. |
-| Worker life: `--max-requests`, `max_requests=` | `0` (never restart) | Nothing: the worker stops gracefully after about that many requests, and a new one replaces it. |
-
-The header limits come from the HTTP library the server uses, not from a
-Korvex option. A `413` or `408` is still answered by the app, so your
-exception handlers and the access log see it. All options are in the
-[server guide](server.md#options).
-
 ## 1. Built-in server behind a reverse proxy
 
 The fastest setup (see the server comparison in the README). With the
-proxy on the same machine, use a Unix socket:
+proxy on the same machine, use a Unix socket (a file that two programs on
+the same machine talk through, instead of a network port):
 
 ```sh
 pip install --pre korvex
 korvex run main:app --workers 3 --uds /run/korvex/korvex.sock
 ```
 
-- `--workers`: about 3 per 4 CPU cores. Each worker is a separate
-  process, restarted if it crashes.
+- `--workers`: about 3 per 4 CPU cores. Each [worker](glossary.md#worker) is a
+  separate process, restarted if it crashes.
 - `--uds`: only processes on the machine can reach the app. The socket
   file is writable by every user, as with uvicorn, so a proxy running as
   another user can connect; restrict access with the permissions of its
@@ -113,7 +109,7 @@ korvex run main:app --workers 3 --uds /run/korvex/korvex.sock
 - WebSockets get a ping every 20 seconds (`--ws-ping-interval`), which
   also keeps them open through nginx's 60-second `proxy_read_timeout`. A
   client that stops answering is closed.
-- On SIGTERM (systemd, Docker, Kubernetes), requests in progress get up
+- On SIGTERM (the stop signal that systemd, Docker and Kubernetes send), requests in progress get up
   to 30 seconds to finish (`--graceful-timeout`).
 - To listen on TCP instead, use `--host 127.0.0.1 --port 8000` with the
   proxy configurations of section 2.
@@ -300,7 +296,85 @@ above don't apply. Checked on a real deployment:
 
 ## Running in production
 
-Things that work in a quick test but break under real traffic.
+Things that work in a quick test but break under real traffic. Keep-alive
+timeouts, Kubernetes and file descriptors are in [In depth](#in-depth).
+
+### Logging
+
+Korvex logs through Python's `logging`. Configure it once, at the top of
+`main.py`, and turn on the access log (one line per request, to the
+`korvex.access` logger) when you start the server:
+
+```python
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+```
+
+```sh
+korvex run main:app --workers 3 --access-log
+```
+
+Without `--access-log`, requests aren't logged. If logging is already
+configured when it starts, Korvex doesn't add its own handler for the
+access log, so your format applies. In a container, log to stdout and let
+the platform collect it.
+
+### Blocking code
+
+A plain `def` handler runs on the [event loop](glossary.md#event-loop), not
+in a thread. A blocking call in it (a synchronous database driver,
+`requests`, `time.sleep`) holds up every other request of that
+[worker](glossary.md#worker) until it returns. Use async libraries, or move
+the blocking part to a thread:
+
+```python
+import asyncio
+
+@app.get("/report")
+async def report():
+    data = await asyncio.to_thread(build_report)  # build_report blocks
+    return Response.json(data)
+```
+
+More workers help, but they don't fix a handler that blocks for seconds.
+
+### A health route
+
+Proxies and orchestrators need a URL that answers 200 when the app is up:
+
+```python
+@app.get("/health", include_in_schema=False)
+def health():
+    return Response.json({"ok": True})
+```
+
+## In depth
+
+Exact limits and the details that matter under real traffic.
+
+### Default limits
+
+The built-in server's limits, with what a client sees when it goes over.
+Set them with the CLI flag, or the keyword of `app.run()`:
+
+| Limit | Default | The client sees |
+|---|---|---|
+| Request body: `--max-body`, `max_body=` (a route can set its own) | 1 MiB (1,048,576 bytes) | `413`. A WebSocket message over it closes the connection. |
+| Read time: `--read-timeout`, `read_timeout=` | 30 seconds | A body that takes longer gets a `408`. Headers that take longer, or an idle keep-alive connection, are closed with no response. |
+| Request headers (not an option) | More than 100 headers, or about 400 KB of them | `431`, and the connection closes. |
+| Stop time: `--graceful-timeout`, `graceful_timeout=` | 30 seconds | After a SIGTERM or Ctrl+C, requests still running when it ends are cut off. |
+| WebSocket ping: `--ws-ping-interval`, `ws_ping_interval=` | 20 seconds (`0`: off) | A client that doesn't answer by the next ping is closed. |
+| Connections: `--max-connections`, `max_connections=` | `0` (no limit), per worker and thread | New clients wait in the listen backlog until a connection closes; they aren't refused. |
+| Worker life: `--max-requests`, `max_requests=` | `0` (never restart) | Nothing: the worker stops gracefully after about that many requests, and a new one replaces it. |
+
+The header limits come from the HTTP library the server uses, not from a
+Korvex option. A `413` or `408` is still answered by the app, so your
+exception handlers and the access log see it. All options are in the
+[server guide](server.md#options).
 
 ### Keep-alive timeouts
 
@@ -373,59 +447,6 @@ spec:
 ```
 
 The `sleep` command must exist in the image (`python:slim` has it).
-
-### Logging
-
-Korvex logs through Python's `logging`. Configure it once, at the top of
-`main.py`, and turn on the access log (one line per request, to the
-`korvex.access` logger) when you start the server:
-
-```python
-import logging
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
-```
-
-```sh
-korvex run main:app --workers 3 --access-log
-```
-
-Without `--access-log`, requests aren't logged. If logging is already
-configured when it starts, Korvex doesn't add its own handler for the
-access log, so your format applies. In a container, log to stdout and let
-the platform collect it.
-
-### Blocking code
-
-A plain `def` handler runs on the [event loop](glossary.md#event-loop), not
-in a thread. A blocking call in it (a synchronous database driver,
-`requests`, `time.sleep`) holds up every other request of that
-[worker](glossary.md#worker) until it returns. Use async libraries, or move
-the blocking part to a thread:
-
-```python
-import asyncio
-
-@app.get("/report")
-async def report():
-    data = await asyncio.to_thread(build_report)  # build_report blocks
-    return Response.json(data)
-```
-
-More workers help, but they don't fix a handler that blocks for seconds.
-
-### A health route
-
-Proxies and orchestrators need a URL that answers 200 when the app is up:
-
-```python
-@app.get("/health", include_in_schema=False)
-def health():
-    return Response.json({"ok": True})
-```
 
 ### File descriptors
 

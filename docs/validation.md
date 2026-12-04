@@ -1,12 +1,9 @@
 # Validation
 
 Use this when you want Korvex to read, check and convert the input of a
-[handler](glossary.md#handler) from its annotations.
-
-Annotations say where a parameter comes from, and what it must be.
-[Models](glossary.md#model) can be [msgspec](https://jcristharif.com/msgspec/) structs,
-[pydantic](https://docs.pydantic.dev/) models, or plain dataclasses and `TypedDict`s;
-Korvex needs none of these libraries to import, only to validate.
+[handler](glossary.md#handler) from its annotations. The annotations (the
+`: int` after a name) say where a parameter comes from and what it must be.
+If the input is wrong, Korvex answers with an error and your code does not run.
 
 ```python
 import msgspec
@@ -31,6 +28,10 @@ def create_user(body: NewUser, notify: bool = False) -> User:
     return User(id=1, name=body.name)
 ```
 
+The JSON body is checked against `NewUser`, and `notify` is read from the
+[query string](glossary.md#query-string) (`/users?notify=true`). A body
+without a valid `age` gets a 422 error.
+
 ## Where a parameter comes from
 
 | Parameter | Comes from |
@@ -45,22 +46,14 @@ def create_user(body: NewUser, notify: bool = False) -> User:
 - A default makes a parameter optional. Dates are ISO 8601.
 - Anything else is refused with a message when the route is declared, so
   a mistake shows at import.
-- When a field is repeated (`?tag=a&tag=b`), a single value takes the
-  first, and a `list[str]` takes them all.
 
 ## Dataclasses and TypedDict
 
-A `@dataclass` or a `TypedDict` (or a list or `Optional` of them) works like a
-struct: body, return annotation and `Form()`, with the same 422. Defaults are
-filled in. It is checked by msgspec if installed, else pydantic; with neither,
-the route raises a `TypeError` telling you to `pip install msgspec`. A
-`NamedTuple` or attrs class is not supported. Before Python 3.12, pydantic wants
-`TypedDict` from `typing_extensions`.
-
-Defaults are filled in for dataclasses nested anywhere, including inside a
-`TypedDict` or a msgspec `Struct`. A field declared with `field(init=False)`
-is never taken from the client: it keeps its default (or `default_factory`)
-whatever the body sends.
+[Models](glossary.md#model) can be [msgspec](https://jcristharif.com/msgspec/)
+structs, [pydantic](https://docs.pydantic.dev/) models, or plain dataclasses
+and `TypedDict`s. A `@dataclass` or a `TypedDict` (or a list or `Optional` of
+them) works like a struct: body, return annotation and `Form()`, with the same
+422. Defaults are filled in.
 
 ```python
 from dataclasses import dataclass
@@ -135,8 +128,7 @@ Invalid input fails [validation](glossary.md#validation) and gets a 422 listing 
 ```
 
 `loc` says where: `["query", "page"]`, `["header", "x-client"]`,
-`["form", "title"]`. pydantic lists every problem; msgspec stops at the
-first. To answer differently, handle the 422; the exception is a
+`["form", "title"]`. To answer differently, handle the 422; the exception is a
 `RequestValidationError`, with the list in `errors`:
 
 ```python
@@ -150,6 +142,21 @@ def invalid(request, exc: RequestValidationError):
     return Response.json({"problems": [e["loc"] for e in exc.errors]}, status=422)
 ```
 
-Annotations are read once, when the route is declared.
+## In depth
+
+- **Libraries.** Korvex needs none of msgspec or pydantic to import, only to
+  validate. A dataclass or `TypedDict` is checked by msgspec if installed,
+  else pydantic; with neither, the route raises a `TypeError` telling you to
+  `pip install msgspec`. A `NamedTuple` or attrs class is not supported.
+  Before Python 3.12, pydantic wants `TypedDict` from `typing_extensions`.
+- **Defaults and `init=False`.** Defaults are filled in for dataclasses
+  nested anywhere, including inside a `TypedDict` or a msgspec `Struct`. A
+  field declared with `field(init=False)` is never taken from the client: it
+  keeps its default (or `default_factory`) whatever the body sends.
+- **Repeated fields.** When a field is repeated (`?tag=a&tag=b`), a single
+  value takes the first, and a `list[str]` takes them all.
+- **Error lists.** pydantic lists every problem; msgspec stops at the first.
+- **When it runs.** Annotations are read once, when the route is declared,
+  not on each request.
 
 Next: [Requests and responses](requests-and-responses.md).

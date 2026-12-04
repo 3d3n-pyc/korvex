@@ -1,18 +1,31 @@
 # Performance
 
+This page compares Korvex with other Python web frameworks and servers:
+requests per second, response time and memory. Use it to see where Korvex
+stands, and to repeat the measures on your own machine.
+
+To measure the main comparison yourself (needs
+[oha](https://github.com/hatoo/oha), installed with `cargo install oha`):
+
+```sh
+uv run --group bench python benches/servers.py
+```
+
+It runs each server in turn with the same app and load, and saves the
+results in `benches/servers_results.json`. On the 4 CPU
+cores of our test machine, the built-in server serves about 145k requests per
+second, more than the other servers tested. Every number below comes from a
+script in [`benches/`](https://github.com/3d3n-pyc/korvex/tree/main/benches), on one machine. Results
+depend on the machine: measure your own workload.
+
 On this page:
 
 - [Servers](#servers): the built-in server against uvicorn, Granian, Robyn and FastrAPI
 - [Under load](#under-load): frameworks on one CPU core
-- [Router alone](#router-alone)
 - [Validation](#validation) and [Dependencies](#dependencies)
-- [Threads on free-threaded Python](#threads-on-free-threaded-python)
-- [With a database](#with-a-database)
-- [Memory under steady load](#memory-under-steady-load)
 - [Templates](#templates)
-
-All numbers come from the scripts in [`benches/`](https://github.com/3d3n-pyc/korvex/tree/main/benches), on one
-machine. Results depend on the machine: measure your own workload.
+- [With a database](#with-a-database)
+- [In depth](#in-depth): [router alone](#router-alone), [threads on free-threaded Python](#threads-on-free-threaded-python), [memory under steady load](#memory-under-steady-load)
 
 ## Servers
 
@@ -56,7 +69,8 @@ takes about 5 minutes).
 The same small app (1,000 routes, one JSON endpoint) in each framework, on
 uvicorn with one worker and one CPU core, flooded with requests to random
 URLs by [oha](https://github.com/hatoo/oha). Measured with Korvex's main
-branch after 0.14.0:
+branch after 0.14.0. The p99 latency is the time that 99% of requests
+stayed under.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="load-dark.svg">
@@ -91,40 +105,6 @@ built-in server above.
 
 Reproduce with `uv run --group bench python benches/load_test.py` (needs
 `cargo install oha`, takes about 11 minutes).
-
-## Router alone
-
-Route matching only, without any server:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="benchmark-dark.svg">
-  <img alt="Time per route lookup at 10,000 routes. Without cache: Korvex 347 ns, Litestar 732 ns, Sanic 3.5 µs, Flask 3.5 µs, Django 1.3 ms, Starlette 1.5 ms. With each router's cache and repeated URLs: Korvex 67 ns, Litestar 92 ns, Sanic 211 ns." src="benchmark-light.svg">
-</picture>
-
-Median time per lookup, 10,000 routes:
-
-| Router | First time a URL is seen | Same URL again (cached) |
-|---|---|---|
-| **Korvex** | **347 ns** | **67 ns** |
-| Litestar | 732 ns | 92 ns |
-| Sanic | 3.5 µs | 211 ns |
-| Flask | 3.5 µs | (no cache) |
-| Django | 1.3 ms | (no cache) |
-| Starlette / FastAPI | 1.5 ms | (no cache) |
-
-- Korvex is the fastest in both cases, and its time stays flat as routes
-  are added. Django and Starlette try routes one by one, so they slow
-  down linearly.
-- Korvex, Litestar and Sanic cache the last 1,024 lookups. It helps most
-  with static URLs; URLs with parameters (`/users/1`, `/users/2`, ...)
-  differ often, so they hit it less.
-- With few routes, the server and handler cost more than the router. With
-  many, a router that tries routes one by one becomes the main cost (see
-  Under load).
-
-Reproduce with `uv run --group bench pytest benches/bench_router.py --benchmark-only
---benchmark-json=benches/results.json`, then `uv run --group bench python benches/plot.py`
-to redraw both charts.
 
 ## Validation
 
@@ -166,7 +146,88 @@ after 0.14.0:
 
 Reproduce with `uv run --group bench pytest benches/bench_dependencies.py --benchmark-only`.
 
-## Threads on free-threaded Python
+## Templates
+
+Rendering a template with autoescape on, precompiled and cached, against
+Jinja2 and minijinja (a Rust engine). Median time per render, in µs, on one
+machine:
+
+| Template | Korvex | Jinja2 | minijinja |
+|---|---|---|---|
+| A table of 100 rows | **88.5** | 444 | 86 |
+| A layout with `extends` and `include` | **9.7** | 59 | 11.7 |
+| An escape-heavy form | **43** | 190 | 40 |
+
+- Korvex is 4 to 6 times faster than Jinja2, and on par with minijinja.
+- The outputs are checked equal to Jinja2's before timing.
+- The time is spent in the template: the app, the server and the request
+  are not part of it.
+
+Reproduce with `uv run --group bench python benches/bench_templates.py`.
+
+## With a database
+
+Each request reads one row from PostgreSQL through an asyncpg pool and
+answers with JSON. PostgreSQL gets 2 cores, the server 4, with 3 workers
+each. Two runs:
+
+| Server | Requests/s | p99 | Memory |
+|---|---|---|---|
+| Korvex, built-in server | 21,660 / 21,380 | 37.7 / 32.4 ms | 133 MiB |
+| Korvex on uvicorn | 22,035 / 23,524 | 30.9 / 23.5 ms | 170 MiB |
+| FastAPI on uvicorn | 13,407 / 15,356 | 41.7 / 41.6 ms | 229 MiB |
+
+- The database sets the pace: Korvex's two servers serve about the same
+  (uvicorn a little more in the second run), and the built-in server's
+  lead from the tests above is gone. It still uses the least memory.
+- FastAPI serves 35 to 40% less: its own cost per request adds to the
+  database's.
+
+Reproduce with `uv run --group bench python benches/database.py` (needs podman or
+docker for PostgreSQL, and oha).
+
+## In depth
+
+The router on its own, threads on free-threaded Python, and memory over time.
+
+### Router alone
+
+Route matching only, without any server:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmark-dark.svg">
+  <img alt="Time per route lookup at 10,000 routes. Without cache: Korvex 347 ns, Litestar 732 ns, Sanic 3.5 µs, Flask 3.5 µs, Django 1.3 ms, Starlette 1.5 ms. With each router's cache and repeated URLs: Korvex 67 ns, Litestar 92 ns, Sanic 211 ns." src="benchmark-light.svg">
+</picture>
+
+Median time per lookup, 10,000 routes:
+
+| Router | First time a URL is seen | Same URL again (cached) |
+|---|---|---|
+| **Korvex** | **347 ns** | **67 ns** |
+| Litestar | 732 ns | 92 ns |
+| Sanic | 3.5 µs | 211 ns |
+| Flask | 3.5 µs | (no cache) |
+| Django | 1.3 ms | (no cache) |
+| Starlette / FastAPI | 1.5 ms | (no cache) |
+
+- Korvex is the fastest in both cases, and its time stays flat as routes
+  are added. Django and Starlette try routes one by one, so they slow
+  down linearly.
+- Korvex, Litestar and Sanic cache the last 1,024 lookups. It helps most
+  with static URLs; URLs with parameters (`/users/1`, `/users/2`, ...)
+  differ often, so they hit it less.
+- With few routes, the server and handler cost more than the router. With
+  many, a router that tries routes one by one becomes the main cost (see
+  Under load).
+
+Reproduce with `uv run --group bench pytest benches/bench_router.py --benchmark-only
+--benchmark-json=benches/results.json`, then `uv run --group bench python benches/plot.py`
+to redraw both charts.
+
+### Threads on free-threaded Python
+
+Free-threaded Python (3.14t) is a build of Python without the GIL, the lock
+that lets only one thread run Python code at a time.
 
 The built-in server on the same 4 cores, app and load (200 connections) as
 above, with more threads or workers. One run:
@@ -195,28 +256,7 @@ above, with more threads or workers. One run:
 Reproduce with `KORVEX_FT_PYTHON=/path/to/3.14t/python uv run --group bench python
 benches/threads.py` (see the file for the setup).
 
-## With a database
-
-Each request reads one row from PostgreSQL through an asyncpg pool and
-answers with JSON. PostgreSQL gets 2 cores, the server 4, with 3 workers
-each. Two runs:
-
-| Server | Requests/s | p99 | Memory |
-|---|---|---|---|
-| Korvex, built-in server | 21,660 / 21,380 | 37.7 / 32.4 ms | 133 MiB |
-| Korvex on uvicorn | 22,035 / 23,524 | 30.9 / 23.5 ms | 170 MiB |
-| FastAPI on uvicorn | 13,407 / 15,356 | 41.7 / 41.6 ms | 229 MiB |
-
-- The database sets the pace: Korvex's two servers serve about the same
-  (uvicorn a little more in the second run), and the built-in server's
-  lead from the tests above is gone. It still uses the least memory.
-- FastAPI serves 35 to 40% less: its own cost per request adds to the
-  database's.
-
-Reproduce with `uv run --group bench python benches/database.py` (needs podman or
-docker for PostgreSQL, and oha).
-
-## Memory under steady load
+### Memory under steady load
 
 `benches/soak.py` runs the built-in server with 2 workers for 10 minutes of
 mixed load: keep-alive and new connections, JSON POST, streams, files,
@@ -229,22 +269,3 @@ WebSocket messages, 870,000 streams cut off), the workers grew +0.7% and
 +150% and the test failed.
 
 Run it with `uv run python benches/soak.py --duration 60` (Linux, needs `oha`).
-
-## Templates
-
-Rendering a template with autoescape on, precompiled and cached, against
-Jinja2 and minijinja (a Rust engine). Median time per render, in µs, on one
-machine:
-
-| Template | Korvex | Jinja2 | minijinja |
-|---|---|---|---|
-| A table of 100 rows | **88.5** | 444 | 86 |
-| A layout with `extends` and `include` | **9.7** | 59 | 11.7 |
-| An escape-heavy form | **43** | 190 | 40 |
-
-- Korvex is 4 to 6 times faster than Jinja2, and on par with minijinja.
-- The outputs are checked equal to Jinja2's before timing.
-- The time is spent in the template: the app, the server and the request
-  are not part of it.
-
-Reproduce with `uv run --group bench python benches/bench_templates.py`.

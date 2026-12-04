@@ -1,9 +1,35 @@
 # Testing
 
-`korvex.testing` runs the app in your tests, without a server:
+`korvex.testing` runs your app inside your tests, without starting a server.
+Use it to check your app with automated tests (pytest, for example): send
+a request, then check the response.
 
-Use this when you want to check your app with automated tests (pytest, for
-example). Here is a tiny app and its test:
+Here is the smallest app and its test:
+
+```python
+from korvex import App, Response
+from korvex.testing import TestClient
+
+app = App()
+
+
+@app.get("/")
+def home():
+    return Response.text("hello")
+
+
+def test_home():
+    with TestClient(app) as client:
+        response = client.get("/")
+        assert response.status == 200
+        assert response.text == "hello"
+```
+
+The test sends `GET /` to the app and checks the status and the body.
+
+## A fuller example
+
+A larger app, with a login, a session cookie and a WebSocket, and its test:
 
 ```python
 from korvex import App, Form, HTTPException, Response, WebSocket
@@ -85,15 +111,6 @@ def test_tasks_need_login(client):
 - `headers=` and `cookies=` given to the client go with every request:
   `TestClient(app, headers={"Authorization": "Bearer t0ken"})`.
 
-## What the client does for you
-
-- In a `with` block, the app's startup hooks run first and its shutdown
-  hooks last; without one, no hook runs. Every request runs on the same event loop.
-- An error the app answers with a 500 is raised in the test, with its
-  traceback. `raise_server_errors=False` gives you the 500 instead.
-- A request or WebSocket message not received within `timeout` (5
-  seconds) raises `TimeoutError`; `timeout=None` waits forever.
-
 ## Streams and WebSockets
 
 ```python
@@ -159,5 +176,16 @@ async def test_live():  # app: the one above
         async with client.websocket("/live") as ws:
             assert (await ws.receive_json())["event"] == "presence"
 ```
+
+## In depth
+
+### What the client does for you
+
+- In a `with` block, the app's startup hooks run first and its shutdown
+  hooks last; without one, no hook runs. Every request runs on the same event loop.
+- An error the app answers with a 500 is raised in the test, with its
+  traceback. `raise_server_errors=False` gives you the 500 instead.
+- A request or WebSocket message not received within `timeout` (5
+  seconds) raises `TimeoutError`; `timeout=None` waits forever.
 
 Next: [The built-in server](server.md).

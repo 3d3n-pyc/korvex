@@ -3,7 +3,20 @@
 Use this when you want common protections (CORS, rate limiting, security
 headers...) without writing them. `korvex.middleware` has ready-made
 [middleware](glossary.md#middleware): each is a function that registers a
-[hook](glossary.md#hook) on the app:
+[hook](glossary.md#hook) on the app.
+
+For example, this turns on a limit of 100 requests per client every 60
+seconds. Past it, the client gets a 429:
+
+```python
+from korvex import App
+from korvex.middleware import rate_limit
+
+app = App()
+rate_limit(app, requests=100, per=60)
+```
+
+Each ready-made one works the same way. Here they all are together:
 
 ```python
 from korvex import App
@@ -36,10 +49,7 @@ Lets browsers call the app from pages on other sites (origins): [CORS](glossary.
 | `expose_headers` | none | Response headers their code may read. |
 | `max_age` | `600` | Seconds the browser may remember a preflight answer. |
 
-A browser's preflight request (`OPTIONS` with
-`Access-Control-Request-Method`) is answered before routing: 204 if
-allowed, 400 if not. Every other response to an allowed origin gets the
-CORS headers, errors included.
+How browsers' preflight requests are answered is in [CORS preflight](#cors-preflight).
 
 ## Request IDs: `request_id(app)`
 
@@ -77,9 +87,54 @@ with `Retry-After`.
 | `store` | a `MemoryStore` | Where the counts live: see below. |
 | `headers` | `True` | Send `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`, so clients can slow down. |
 
-It counts WebSocket handshakes too. Requests can come in bursts of up to
-`requests`, then one every `per / requests` seconds.
+By default the counts live in each worker's memory. To share them
+between workers and machines, see [Where the counts live](#where-the-counts-live).
 
+## Compression: `compress(app)`
+
+Compresses text-like responses for clients that accept it.
+
+| Option | Default | What it does |
+|---|---|---|
+| `encodings` | `("zstd", "br", "gzip")` | In order of preference, among those the client accepts. `zstd` needs Python 3.14, `br` the `brotli` package (`pip install korvex[brotli]`); those not available are skipped. On free-threaded Python, `br` is left out of the default: the `brotli` package turns the GIL back on. |
+| `minimum_size` | `500` | Smaller bodies are sent as they are. |
+| `levels` | gzip 6, brotli 4, zstd 3 | Per encoding: `{"gzip": 9}`. |
+| `content_types` | text, JSON, JavaScript, XML, SVG... | What's worth compressing: prefixes like `"text/"`, or suffixes like `"+json"`. |
+
+A page that holds a secret (a CSRF token) next to something the client
+sent should not be compressed: see [Compression](#compression-details).
+
+## Security headers: `security_headers(app)`
+
+Adds the headers that tell browsers to protect your pages. A response
+that sets one itself keeps its own.
+
+| Option | Default | What it does |
+|---|---|---|
+| `hsts` | one year | `Strict-Transport-Security`: browsers stick to HTTPS. Sent over HTTPS only. |
+| `hsts_subdomains`, `hsts_preload` | `False` | Add those directives; only once every subdomain serves HTTPS. |
+| `content_security_policy` | none | A CSP, like `"default-src 'self'"`. Off by default: the right one depends on your pages, and `/docs` loads Swagger UI from a CDN. |
+| `frame_options` | `"DENY"` | `X-Frame-Options`: other sites can't show your pages in a frame. `"SAMEORIGIN"` allows your own. |
+| `content_type_options` | `True` | `X-Content-Type-Options: nosniff`: browsers trust `Content-Type`. |
+| `referrer_policy` | `"strict-origin-when-cross-origin"` | `Referrer-Policy`. |
+| `cross_origin_opener_policy` | `"same-origin"` | `Cross-Origin-Opener-Policy`. |
+| `permissions_policy` | none | `Permissions-Policy`, like `"camera=(), microphone=()"`. |
+
+Each header option takes `None` to leave the header out.
+
+## In depth
+
+### CORS preflight
+
+A browser's preflight request (`OPTIONS` with
+`Access-Control-Request-Method`) is answered before routing: 204 if
+allowed, 400 if not. Every other response to an allowed origin gets the
+CORS headers, errors included.
+
+### Rate limiting: how it counts
+
+- It counts WebSocket handshakes too. Requests can come in bursts of up to
+  `requests`, then one every `per / requests` seconds.
 - Hooks declared before it run first: call `cors()` before it, so
   browsers' preflight requests are answered without being counted.
 - Behind a proxy, trust it with `--forwarded-allow-ips`, or every client
@@ -119,16 +174,7 @@ rate_limit(app, requests=100, per=60, store=MyStore())  # app: the one above
 (seconds until the whole allowance is back). The store decides rather
 than just storing numbers, so a shared one can do it atomically.
 
-## Compression: `compress(app)`
-
-Compresses text-like responses for clients that accept it.
-
-| Option | Default | What it does |
-|---|---|---|
-| `encodings` | `("zstd", "br", "gzip")` | In order of preference, among those the client accepts. `zstd` needs Python 3.14, `br` the `brotli` package (`pip install korvex[brotli]`); those not available are skipped. On free-threaded Python, `br` is left out of the default: the `brotli` package turns the GIL back on. |
-| `minimum_size` | `500` | Smaller bodies are sent as they are. |
-| `levels` | gzip 6, brotli 4, zstd 3 | Per encoding: `{"gzip": 9}`. |
-| `content_types` | text, JSON, JavaScript, XML, SVG... | What's worth compressing: prefixes like `"text/"`, or suffixes like `"+json"`. |
+### Compression details
 
 - Streams are compressed piece by piece, each piece sent at once, so a
   live stream isn't held back.
@@ -137,24 +183,6 @@ Compresses text-like responses for clients that accept it.
 - Don't compress a page that holds a secret (a CSRF token) next to
   something the client sent: an attacker could guess the secret (the
   BREACH attack).
-
-## Security headers: `security_headers(app)`
-
-Adds the headers that tell browsers to protect your pages. A response
-that sets one itself keeps its own.
-
-| Option | Default | What it does |
-|---|---|---|
-| `hsts` | one year | `Strict-Transport-Security`: browsers stick to HTTPS. Sent over HTTPS only. |
-| `hsts_subdomains`, `hsts_preload` | `False` | Add those directives; only once every subdomain serves HTTPS. |
-| `content_security_policy` | none | A CSP, like `"default-src 'self'"`. Off by default: the right one depends on your pages, and `/docs` loads Swagger UI from a CDN. |
-| `frame_options` | `"DENY"` | `X-Frame-Options`: other sites can't show your pages in a frame. `"SAMEORIGIN"` allows your own. |
-| `content_type_options` | `True` | `X-Content-Type-Options: nosniff`: browsers trust `Content-Type`. |
-| `referrer_policy` | `"strict-origin-when-cross-origin"` | `Referrer-Policy`. |
-| `cross_origin_opener_policy` | `"same-origin"` | `Cross-Origin-Opener-Policy`. |
-| `permissions_policy` | none | `Permissions-Policy`, like `"camera=(), microphone=()"`. |
-
-Each header option takes `None` to leave the header out.
 
 All the details are in the [reference](reference/middleware.md).
 

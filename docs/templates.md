@@ -1,7 +1,8 @@
 # Templates
 
-Use this when your app answers with HTML pages. Korvex renders them with
-its own template engine. No extra package.
+Use this when your app answers with HTML pages. A template is an HTML file
+with holes in it (`{{ post.title }}`) that Korvex fills in with your data.
+Korvex has its own template engine. No extra package.
 
 ```python
 from korvex import App
@@ -55,8 +56,10 @@ def show(id: int):
 
 `templates/footer.html` is any HTML, like `<footer>Acme</footer>`.
 `views.response(name, context)` renders the template with a dict of variables
-and returns an HTML response. It takes `status=` and `headers=` too. Templates are compiled the
-first time they are used, then cached.
+and returns an HTML response. It takes `status=` and `headers=` too.
+
+`GET /posts/1` answers with the page: `base.html` wrapped around `post.html`,
+with the title in capitals and the tags in a list.
 
 ## Syntax
 
@@ -77,9 +80,6 @@ An expression can use names, `a.b`, `a[k]`, `a[1:3]`, strings, numbers,
 `in`, `+ - * / // %`, `x if cond else y`, calls, and filters
 (`value|filter` or `value|filter(arg)`). `a.b` reads the key `b` of a dict,
 the attribute `b` of anything else.
-
-Not supported: macros, `is` tests other than `is None`, comprehensions,
-lambdas. A syntax error names the file and the line.
 
 ## Filters
 
@@ -113,11 +113,6 @@ views.globals["site_name"] = "Acme"
 
 - Every printed value is HTML-escaped, unless it is a `Markup` (from
   `korvex`) or goes through `|safe`. `None` prints as an empty string.
-- In `{% if %}` and `{% elif %}`, a missing name, key or attribute counts as
-  `None` (false), and an ordering comparison such as `post.n > 3` is false.
-  Elsewhere it is an error, with the file and line:
-  `post.html, line 5: 'post.draft' is undefined`, unless you use
-  `{{ post.draft|default(False) }}`.
 - To give data to JavaScript, use `tojson`:
 
   ```html
@@ -128,15 +123,6 @@ views.globals["site_name"] = "Acme"
   script. Only put URLs you trust in `href` and `src`, and use
   `|urlencode` for a value in a query string:
   `<a href="/search?q={{ q|urlencode }}">`.
-
-## Trust
-
-Templates are code, written by you. Names and attributes that start with an
-underscore are refused, but this is not a sandbox. Do not render templates
-written by your users.
-
-`format` and `format_map` are refused too: they can reach attributes from inside
-the string; use a filter instead.
 
 ## Reload
 
@@ -177,7 +163,35 @@ with TestClient(app) as client:
 html = views.render("post.html", {"post": load_post(1)})  # the page as a str
 ```
 
-## Speed
+## In depth
+
+### Compiling and caching
+
+Templates are compiled the first time they are used, then cached.
+
+### Syntax limits
+
+Not supported: macros, `is` tests other than `is None`, comprehensions,
+lambdas. A syntax error names the file and the line.
+
+### Missing values
+
+In `{% if %}` and `{% elif %}`, a missing name, key or attribute counts as
+`None` (false), and an ordering comparison such as `post.n > 3` is false.
+Elsewhere it is an error, with the file and line:
+`post.html, line 5: 'post.draft' is undefined`, unless you use
+`{{ post.draft|default(False) }}`.
+
+### Trust
+
+Templates are code, written by you. Names and attributes that start with an
+underscore are refused, but this is not a sandbox. Do not render templates
+written by your users.
+
+`format` and `format_map` are refused too: they can reach attributes from inside
+the string; use a filter instead.
+
+### Speed
 
 4 to 6 times faster than Jinja2 in `benches/bench_templates.py`. See
 [Performance](performance.md).

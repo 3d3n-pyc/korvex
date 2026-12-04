@@ -1,6 +1,9 @@
 # Routes
 
-Use this when you declare which URLs your app answers, and with which handler.
+A [route](glossary.md#route) links a method and a URL path, like
+`GET /users/42`, to a function called a [handler](glossary.md#handler).
+Use this page to declare which URLs your app answers, and with which
+handler.
 
 ```python
 from korvex import App
@@ -18,11 +21,14 @@ def create_user():
     ...
 ```
 
+This declares two routes: `GET /users/{id:int}` goes to `get_user`, with the
+number from the URL as `id`, and `POST /users` goes to `create_user`.
+
 `@app.get`, `post`, `put`, `patch`, `delete`, `head` and `options` declare a
-[route](glossary.md#route) for one method. A function can be sync or async.
+route for one method. A function can be sync (`def`) or async (`async def`).
 
 !!! note
-    A plain `def` [handler](glossary.md#handler) runs on the
+    A plain `def` handler runs on the
     [event loop](glossary.md#event-loop), so a blocking call in it (a
     synchronous database driver, `requests`, `time.sleep`) holds up every
     other request of the [worker](glossary.md#worker). Prefer `async def`
@@ -45,8 +51,7 @@ name:
 | `*path`       | the rest of the path (last segment)    | `str`      |
 
 A path that doesn't fit gets a 404. When several routes could match, the
-most precise wins: a literal segment, then constrained parameters, then
-`{id}`, then `*path`.
+most precise wins: see [Which route wins](#which-route-wins).
 
 An annotation converts a value further: `def on_day(day: date)` for
 `/days/{day}` gets a `date`, and a value that isn't one gets a 422.
@@ -65,8 +70,7 @@ def show_post(post: str): ...
 ```
 
 The whole segment must match the regex. Define a constraint before the
-routes that use it. Regexes are matched in Rust, in linear time (no
-look-around or backreferences).
+routes that use it. For the regex limits, see [Regex limits](#regex-limits).
 
 ## Groups
 
@@ -111,11 +115,9 @@ tenants = app.host("{tenant}.example.com")
 def home(tenant: str): ...
 ```
 
-- `{tenant}` takes one whole label of the host name, and reaches the
-  handlers and dependencies that ask for it, like a path parameter.
-- The first host pattern that fits owns the request: its routes answer,
-  then the routes declared without a host. Patterns without a parameter
-  are tried first.
+`{tenant}` takes one whole label of the host name, and reaches the
+handlers and dependencies that ask for it, like a path parameter. For which
+host group answers when several fit, see [Host order](#host-order).
 
 ## Links to a route
 
@@ -142,11 +144,7 @@ app.url_for("get_user", id=42)  # "/users/42"
 - Values are encoded and checked: one that doesn't fit the route
   (`id="abc"`) raises an error.
 - `request.url_for()` gives the full URL, with the route's own host for a
-  host route. It uses the request's `Host` header, which the client
-  sends: for a link in an email, build it from your own base URL and
-  `app.url_for()`.
-- Two routes can share a function's name; `url_for()` then asks you for a
-  `name=` to tell them apart.
+  host route.
 
 ## Static files
 
@@ -160,6 +158,61 @@ app.url_for("static", path="css/app.css")
 
 A path that leaves the directory gets a 404. With several directories,
 give each a `name=`.
+
+Korvex sends the files with the headers that let browsers cache them, and
+can serve compressed copies made ahead of time. Both are in
+[In depth](#in-depth): [conditional and range requests](#conditional-and-range-requests)
+and [Precompressed files](#precompressed-files).
+
+## HEAD, 404 and 405
+
+- A `HEAD` request is answered by the `GET` route, without the body.
+- An unknown path gets a 404; a known path with the wrong method a 405,
+  with an `Allow` header.
+
+## Route options
+
+Every decorator also takes:
+
+- `name=`: for [`url_for()`](#links-to-a-route).
+- `dependencies=[...]`: see [Dependencies](dependencies.md).
+- `status=`, `tags=`, `deprecated=`, `responses=`, `include_in_schema=`:
+  see [OpenAPI](openapi.md).
+- `max_body=`: the largest body the [built-in server](server.md) accepts
+  for this route.
+
+To hand a whole path prefix to another app, see
+[Mounting another app](#mounting-another-app).
+
+Next: [Validation](validation.md).
+
+## In depth
+
+### Which route wins
+
+When several routes could match a path, the most precise wins: a literal
+segment, then constrained parameters, then `{id}`, then `*path`.
+
+### Regex limits
+
+Regexes are matched in Rust, in linear time (no look-around or
+backreferences).
+
+### Host order
+
+The first host pattern that fits owns the request: its routes answer,
+then the routes declared without a host. Patterns without a parameter
+are tried first.
+
+### More on `url_for()`
+
+- `request.url_for()` uses the request's `Host` header, which the client
+  sends: for a link in an email, build it from your own base URL and
+  `app.url_for()`.
+- Two routes can share a function's name; `url_for()` then asks you for a
+  `name=` to tell them apart.
+
+### Conditional and range requests
 
 Files are served as conditional requests:
 
@@ -265,7 +318,7 @@ find static -type f \( -name '*.css' -o -name '*.js' -o -name '*.svg' -o -name '
 The point is that no compression runs per request, the files use the highest
 levels, and no proxy is needed.
 
-## Mounting another app
+### Mounting another app
 
 ```python
 from korvex import App, Request, Response
@@ -316,22 +369,3 @@ plain `async def (scope, receive, send)`.
     apply to the mounted app. Configure them in the mounted app. Only the
     built-in server's own maximum body size applies, not a route's
     `max_body=`.
-
-## HEAD, 404 and 405
-
-- A `HEAD` request is answered by the `GET` route, without the body.
-- An unknown path gets a 404; a known path with the wrong method a 405,
-  with an `Allow` header.
-
-## Route options
-
-Every decorator also takes:
-
-- `name=`: for [`url_for()`](#links-to-a-route).
-- `dependencies=[...]`: see [Dependencies](dependencies.md).
-- `status=`, `tags=`, `deprecated=`, `responses=`, `include_in_schema=`:
-  see [OpenAPI](openapi.md).
-- `max_body=`: the largest body the [built-in server](server.md) accepts
-  for this route.
-
-Next: [Validation](validation.md).

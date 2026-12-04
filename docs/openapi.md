@@ -1,6 +1,6 @@
 # OpenAPI and security
 
-Use this when you want API documentation (Swagger UI) built from your [routes](glossary.md#route), and a way to sign in from it.
+Use this when you want API documentation built from your [routes](glossary.md#route), and a way to sign in from it. OpenAPI is a standard JSON description of an API; Swagger UI is a web page that shows it and lets you try each route.
 
 ```python
 from korvex import App
@@ -8,6 +8,8 @@ from korvex import App
 app = App()
 app.docs(title="Tasks", version="1.0")  # /openapi.json and Swagger UI at /docs
 ```
+
+Open `/docs` in a browser to see every route. `/openapi.json` is the same description as data.
 
 The document is built from the routes: paths, typed parameters, bodies,
 returned [models](glossary.md#model), and each [handler](glossary.md#handler)'s docstring (its first line is the
@@ -120,6 +122,8 @@ def me(user: User = Depends(current_user)) -> User:
 - `required=False` gives `None` instead of a 401.
 - A route lists every scheme it depends on, directly, through another
   dependency or through its group.
+
+## In depth
 
 ### Your own scheme
 

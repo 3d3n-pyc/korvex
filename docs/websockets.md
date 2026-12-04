@@ -32,27 +32,42 @@ async def chat(ws: WebSocket, room: str, user: CurrentUser):
         await ws.send_text(f"{user.name} in {room}: {message}")
 ```
 
-- The [handler](glossary.md#handler) gets the `WebSocket` by naming a parameter `ws` or
-  `websocket`, or annotating it.
-- Before `accept()`, the handler can look at the handshake: `headers`,
-  `cookies`, `query`, `path_params`, `client`. `close()` before accepting
-  refuses the connection (a 403).
+This accepts the connection, then answers every message the client sends
+with a line that names the user and the room. The loop ends when the
+client leaves.
+
+## Getting the connection
+
+The [handler](glossary.md#handler) gets the `WebSocket` by naming a parameter `ws` or
+`websocket`, or annotating it.
+
+Parameters and [dependencies](dependencies.md) work as for HTTP, without
+a body. A dependency raising `HTTPException` refuses the connection.
+
+Groups and hosts declare WebSockets too: `api.websocket(...)`.
+
+## Receiving and sending
+
 - `receive()` gives the next message, `receive_text()`, `receive_bytes()`
   and `receive_json()` one of that kind; they raise `WebSocketDisconnect`
-  once the client is gone. `send_text()`, `send_bytes()`, `send_json()`
-  and `close(code)` go the other way; `close()` once the client is gone
-  does nothing.
-- Parameters and [dependencies](dependencies.md) work as for HTTP, without
-  a body. A dependency raising `HTTPException` refuses the connection. A
-  dependency both kinds of route share takes a `Connection`, not a
-  `Request`.
-- Groups and hosts declare WebSockets too: `api.websocket(...)`.
-- [Before hooks](errors-and-hooks.md#hooks-around-every-request) run on
+  once the client is gone.
+- `send_text()`, `send_bytes()`, `send_json()` and `close(code)` go the
+  other way.
+
+## In depth
+
+- **Before `accept()`**, the handler can look at the handshake (the
+  request that opens the connection): `headers`, `cookies`, `query`,
+  `path_params`, `client`. `close()` before accepting refuses the
+  connection (a 403).
+- **After the client is gone**, `close()` does nothing.
+- **Shared dependencies.** A dependency both kinds of route share takes a
+  `Connection`, not a `Request`.
+- **Hooks.** [Before hooks](errors-and-hooks.md#hooks-around-every-request) run on
   the handshake: check its `Origin` there, which browsers don't check for
   WebSockets. After hooks don't run: there's no response.
-
-They work the same under any [ASGI](glossary.md#asgi) server and in the
-[built-in server](server.md), which also pings idle connections and makes a
-slow client wait instead of piling messages in memory.
+- **Servers.** WebSockets work the same under any [ASGI](glossary.md#asgi) server and in the
+  [built-in server](server.md), which also pings idle connections and makes a
+  slow client wait instead of piling messages in memory.
 
 Next: [OpenAPI and security](openapi.md).

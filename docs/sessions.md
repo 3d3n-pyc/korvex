@@ -2,9 +2,10 @@
 
 Use this when visitors sign in, or you need to remember something between
 their requests. `sessions(app, ...)` keeps a small dict per browser in a
-signed cookie ([session](glossary.md#session)). `csrf(app)` refuses cross-site
-requests that change things ([CSRF](glossary.md#csrf)). No store, no extra
-package, no tokens in your forms.
+signed cookie ([session](glossary.md#session)): signed means the browser can
+read it but cannot change it. `csrf(app)` refuses cross-site requests that
+change things ([CSRF](glossary.md#csrf)). No store, no extra package, no
+tokens in your forms.
 
 ```python
 import os
@@ -59,20 +60,18 @@ def logout():
     return Response.redirect("/", status=303)
 ```
 
+This signs a visitor in with a form post to `/login` and remembers them in a
+cookie. `/account` answers only to a signed-in visitor, and a `POST` sent
+from another site gets a 403.
+
 Make a key once and keep it out of the code:
 
 ```sh
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Put the output in `SECRET_KEY`. A key must be at least 32 bytes, or `sessions()` raises `ValueError`. To
-rotate, pass a list with the new key first: it signs, and every key in the
-list is still accepted when checking. Drop the old key once its sessions
-have expired.
-
-```python
-sessions(app, secret_key=[os.environ["NEW_KEY"], os.environ["OLD_KEY"]])  # in place of the one above
-```
+Put the output in `SECRET_KEY`. A key must be at least 32 bytes, or
+`sessions()` raises `ValueError`.
 
 ## What a session is
 
@@ -87,9 +86,6 @@ sessions(app, secret_key=[os.environ["NEW_KEY"], os.environ["OLD_KEY"]])  # in p
 - The cookie is sent only when the session was read and changed. Setting,
   deleting or clearing a key counts. A change inside a nested value does
   not, so set `session.modified = True` after it.
-- `max_age` counts from the last change, not from the last visit. A
-  session that is only read is not renewed.
-- Clearing a session that came with a cookie deletes the cookie.
 
 ```python
 session = current_session()
@@ -97,6 +93,8 @@ cart = session.setdefault("cart", [])
 cart.append(3)
 session.modified = True
 ```
+
+## Options of `sessions()`
 
 | Option | Default | What it does |
 |---|---|---|
@@ -112,27 +110,6 @@ The cookie is always `HttpOnly`: scripts on the page cannot read it. With
 `secure=True`, browsers do not send it over plain `http://`, except to
 `localhost`. Use `secure=False` only for a local setup that is not
 `localhost`.
-
-`sessions()` can be called once per app. `current_session()` raises
-`RuntimeError` outside a request, or when `sessions()` was not called.
-
-## Limits to know
-
-- **A session cannot be revoked.** The cookie is the whole session. A copy
-  of it stays valid until it expires, even after the user logged out.
-  To be able to cancel sessions, keep something on the server and check it:
-  for example a version number per user, stored in the session at login
-  and compared in `current_user`. Raise the number to log that user out
-  everywhere.
-- **In a WebSocket handler the session is read-only.** `current_session()`
-  reads the cookie of the handshake. A change is lost, as the cookie can
-  not be sent after the handshake.
-- **Register order does not matter.** `sessions()` always runs first among
-  the before hooks, so a `csrf()` or `rate_limit()` refusal handler can
-  read the session too.
-- **A streamed response cannot change the session.** Its headers are sent
-  before the body: a stream can read the session, but a change made while
-  it is being sent is not saved.
 
 ## Flash messages
 
@@ -163,22 +140,12 @@ visitor's browser send a `POST` to yours, with your cookies. `csrf(app)`
 refuses it with a 403. There is nothing to add to your forms or `fetch`
 calls.
 
-It uses what the browser sends, in this order:
-
-1. `Sec-Fetch-Site` is present: `same-origin` and `none` (the user typed
-   the address) pass. Anything else, `same-site` included, is refused,
-   unless the `Origin` is in `trusted_origins`.
-2. Else `Origin` is present: it passes if it equals the request's `Host`
-   (scheme aside), or is in `trusted_origins`.
-3. Neither header: the client is not a browser (curl, a script, a mobile
-   app), so it passes. A browser always sends one of them on a request
-   that changes something.
-
 `GET`, `HEAD` and `OPTIONS` always pass. WebSocket handshakes are checked
 too, as a page on another site can open one with the visitor's cookies.
 
-There is no token because every current browser sends these headers. A
-very old browser sends neither, and is let through.
+There is no token because every current browser sends the headers the check
+needs (see [How `csrf()` decides](#how-csrf-decides)). A very old browser
+sends neither, and is let through.
 
 | Option | What it does |
 |---|---|
@@ -194,18 +161,6 @@ csrf(
 ```
 
 A bad entry raises `ValueError` when `csrf()` is called.
-
-Behind a reverse proxy, `Origin` is compared with the `Host` header as the
-app receives it. If the proxy replaces `Host` (with `127.0.0.1:8000`, for
-example), every form post is refused. Keep the public `Host` (nginx:
-`proxy_set_header Host $host;`; Caddy does by default), let the built-in
-server take the proxy's `X-Forwarded-Host` (`--forwarded-host`), or list
-the public origin in `trusted_origins`.
-
-`csrf()` and `cors()` are separate. A cross-origin front-end allowed by
-`cors()` must also be listed in `csrf(trusted_origins=...)`. Without a
-`Sec-Fetch-Site` header, the `Origin` check compares hosts, not schemes
-(as Go does).
 
 ## Testing
 
@@ -227,5 +182,71 @@ To test CSRF, send the header a browser would send from another site:
 r = client.post("/logout", headers={"Sec-Fetch-Site": "cross-site"})
 assert r.status == 403
 ```
+
+## In depth
+
+### Rotate the key
+
+To rotate, pass a list with the new key first: it signs, and every key in
+the list is still accepted when checking. Drop the old key once its sessions
+have expired.
+
+```python
+sessions(app, secret_key=[os.environ["NEW_KEY"], os.environ["OLD_KEY"]])  # in place of the one above
+```
+
+### Cookie lifetime and calling rules
+
+- `max_age` counts from the last change, not from the last visit. A
+  session that is only read is not renewed.
+- Clearing a session that came with a cookie deletes the cookie.
+- `sessions()` can be called once per app. `current_session()` raises
+  `RuntimeError` outside a request, or when `sessions()` was not called.
+
+### Limits to know
+
+- **A session cannot be revoked.** The cookie is the whole session. A copy
+  of it stays valid until it expires, even after the user logged out.
+  To be able to cancel sessions, keep something on the server and check it:
+  for example a version number per user, stored in the session at login
+  and compared in `current_user`. Raise the number to log that user out
+  everywhere.
+- **In a WebSocket handler the session is read-only.** `current_session()`
+  reads the cookie of the handshake. A change is lost, as the cookie can
+  not be sent after the handshake.
+- **Register order does not matter.** `sessions()` always runs first among
+  the before hooks, so a `csrf()` or `rate_limit()` refusal handler can
+  read the session too.
+- **A streamed response cannot change the session.** Its headers are sent
+  before the body: a stream can read the session, but a change made while
+  it is being sent is not saved.
+
+### How `csrf()` decides
+
+It uses what the browser sends, in this order:
+
+1. `Sec-Fetch-Site` is present: `same-origin` and `none` (the user typed
+   the address) pass. Anything else, `same-site` included, is refused,
+   unless the `Origin` is in `trusted_origins`.
+2. Else `Origin` is present: it passes if it equals the request's `Host`
+   (scheme aside), or is in `trusted_origins`.
+3. Neither header: the client is not a browser (curl, a script, a mobile
+   app), so it passes. A browser always sends one of them on a request
+   that changes something.
+
+### Behind a reverse proxy
+
+`Origin` is compared with the `Host` header as the app receives it. If the
+proxy replaces `Host` (with `127.0.0.1:8000`, for example), every form post
+is refused. Keep the public `Host` (nginx: `proxy_set_header Host $host;`;
+Caddy does by default), let the built-in server take the proxy's
+`X-Forwarded-Host` (`--forwarded-host`), or list the public origin in
+`trusted_origins`.
+
+### `csrf()` and `cors()`
+
+They are separate. A cross-origin front-end allowed by `cors()` must also be
+listed in `csrf(trusted_origins=...)`. Without a `Sec-Fetch-Site` header,
+the `Origin` check compares hosts, not schemes (as Go does).
 
 Next: [Validation](validation.md).
