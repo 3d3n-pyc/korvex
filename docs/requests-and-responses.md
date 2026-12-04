@@ -1,11 +1,17 @@
 # Requests and responses
 
-Use this when a [handler](glossary.md#handler) needs the request's details, or must build a specific response.
+Use this when a [handler](glossary.md#handler) needs the request's details
+(its headers, cookies, body), or must build a specific response (a redirect,
+a file, a cookie, a live stream).
+
+Most handlers need none of this: they take their values as parameters and
+return a model.
 
 ## What a handler gets
 
 A handler's parameters say what it needs. Most handlers never touch the
-request itself:
+request itself. This one reads `id` from the path and `verbose` from the
+query string, and returns a `Task`, sent as JSON:
 
 ```python
 import msgspec
@@ -26,7 +32,7 @@ def get_task(id: int, verbose: bool = False) -> Task:  # path, then query string
 ```
 
 When it does need it, it asks for it: a parameter named `request`, or
-annotated `Request`.
+annotated `Request`. This one sends the body back as it came:
 
 ```python
 from korvex import App, Request, Response
@@ -67,6 +73,8 @@ A [`WebSocket`](glossary.md#websocket) has the same attributes but no body: both
 `Connection`.
 
 ## Responses
+
+Return a `Response` when you need control over the status, headers or body:
 
 ```python
 from korvex import Response
@@ -119,10 +127,10 @@ cookie lasts until the browser closes.
 
 ### Streams and files
 
-`Response.stream()` sends each chunk as it comes, to a slow client too:
-once 1 MiB waits for it, the generator waits. `Response.file()` reads the
-file in chunks, without blocking the server, and sets its type and
-length.
+`Response.stream()` sends each chunk as it comes. `Response.file()` reads
+the file in chunks, without blocking the server, and sets its type and
+length. Pass `request=` so a browser can cache the file, resume a download or
+seek in a video:
 
 ```python
 from korvex import App, Request, Response
@@ -135,21 +143,8 @@ def video(request: Request):
     return Response.file("movie.mp4", request=request)
 ```
 
-With `request=`, the file gets an [`ETag`](glossary.md#etag), a `Last-Modified` and
-`Accept-Ranges`, and the response follows the request: 304 if the browser
-has the current file, 206 for a [`Range`](glossary.md#range-request) (resumable downloads, video
-seeking), 416 for a range past the end. Without it, the whole file is
-sent. A `compress()` [hook](glossary.md#hook) leaves 206 and 304 alone and makes the `ETag`
-weak when it compresses a file. [`app.static()`](routes.md#static-files)
-works this way.
-
-A `.gz`, `.zst` or `.br` file is sent with its real type (`application/gzip`,
-`application/zstd`, `application/octet-stream`), not the type of what is
-inside. If you set a `Content-Encoding` header, the type of the name without
-the suffix is used instead (`app.css.gz` is `text/css`). `content_type=`
-overrides both. `static(..., precompressed=True)` serves its variants with the
-original's type: see [Precompressed files](routes.md#precompressed-files).
-
+[`app.static()`](routes.md#static-files) works this way. The details are in
+[In depth](#in-depth).
 
 ### Server-Sent Events
 
@@ -183,15 +178,6 @@ A `str` is sent as is, anything else as JSON. In an async generator, a
 When the client leaves, the generator is closed and its `finally` runs.
 A browser that reconnects sends the last `id` in `Last-Event-ID`; read it
 with `Header()`. A newline in `event` or `id` raises `ValueError`.
-
-The event is encoded when you create it, so a bad value fails there:
-`bytes` data raises `TypeError`; a lone surrogate or `NaN` raises
-`ValueError`.
-
-On the built-in server, a client that left is noticed at the next write.
-Keep `ping` on (15 s by default): the generator is closed within `ping`
-seconds. With `ping=0` or a sync generator, only when the next event is
-sent. Under ASGI servers it is noticed right away.
 
 ## Background tasks
 
@@ -229,15 +215,56 @@ def signup(body: NewUser, tasks: BackgroundTasks) -> User:
     return user
 ```
 
-A handler and its dependencies share one object. Tasks run in the order
-added, after the response, the after-hooks, a stream's end and dependency
-teardown; also if the client left.
+The client gets the user at once; the email is sent after. A handler and its
+dependencies share one object. Tasks run in the order added.
 
 - A coroutine function is awaited; a plain function runs in a thread.
 - An error is logged on the `"korvex"` logger, the next task still runs, the
-  client never sees it. `TestClient` raises it (`raise_server_errors=False`
-  gives just the response) and waits for the tasks, so a test can check their
-  effect right away.
+  client never sees it.
+
+Tasks run in the worker's process: for work that must survive a restart or
+needs retries, use a real queue.
+
+## In depth
+
+### Streams and files: back-pressure, caching and types
+
+`Response.stream()` is kind to a slow client: once 1 MiB waits for it, the
+generator waits.
+
+With `request=`, a file gets an [`ETag`](glossary.md#etag), a `Last-Modified` and
+`Accept-Ranges`, and the response follows the request: 304 if the browser
+has the current file, 206 for a [`Range`](glossary.md#range-request) (resumable downloads, video
+seeking), 416 for a range past the end. Without it, the whole file is
+sent. A `compress()` [hook](glossary.md#hook) leaves 206 and 304 alone and makes the `ETag`
+weak when it compresses a file.
+
+A `.gz`, `.zst` or `.br` file is sent with its real type (`application/gzip`,
+`application/zstd`, `application/octet-stream`), not the type of what is
+inside. If you set a `Content-Encoding` header, the type of the name without
+the suffix is used instead (`app.css.gz` is `text/css`). `content_type=`
+overrides both. `static(..., precompressed=True)` serves its variants with the
+original's type: see [Precompressed files](routes.md#precompressed-files).
+
+### Server-Sent Events: errors and disconnects
+
+The event is encoded when you create it, so a bad value fails there:
+`bytes` data raises `TypeError`; a lone surrogate or `NaN` raises
+`ValueError`.
+
+On the built-in server, a client that left is noticed at the next write.
+Keep `ping` on (15 s by default): the generator is closed within `ping`
+seconds. With `ping=0` or a sync generator, only when the next event is
+sent. Under ASGI servers it is noticed right away.
+
+### Background tasks: order, errors and limits
+
+Tasks run after the response, the after-hooks, a stream's end and dependency
+teardown; also if the client left.
+
+- `TestClient` raises a task's error (`raise_server_errors=False` gives just
+  the response) and waits for the tasks, so a test can check their effect
+  right away.
 - Tasks run only if the handler returned, not after an `HTTPException`
   or a 500.
 - There is no limit on how many run at once: for heavy or many tasks, use
@@ -246,8 +273,5 @@ teardown; also if the client left.
 - A WebSocket route cannot ask for it: `TypeError` when declared.
 - On shutdown the built-in server waits for running tasks up to
   `graceful_timeout`, then cuts them off with a warning.
-
-Tasks run in the worker's process: for work that must survive a restart or
-needs retries, use a real queue.
 
 Next: [Dependencies](dependencies.md).

@@ -2,9 +2,9 @@
 
 Use this when several routes need the same code run first, and its result.
 
-A [dependency](glossary.md#dependency) is a function whose result a handler receives. Put code
-shared by routes there: who is signed in, a database connection, a
-permission check.
+A [dependency](glossary.md#dependency) is a function whose result a
+[handler](glossary.md#handler) receives. Put code shared by routes there: who
+is signed in, a database connection, a permission check.
 
 ```python
 from typing import Annotated, Optional
@@ -43,11 +43,12 @@ def me(user: User = Depends(current_user)) -> User:
 CurrentUser = Annotated[User, Depends(current_user)]  # one name for every use
 ```
 
+`me` receives the user that `current_user` returns. If nobody is signed in,
+`current_user` raises a 401 and `me` never runs.
+
 - A dependency takes parameters like a handler: query, headers, cookies,
   body, path, the request, and other dependencies. It can be sync or
   async.
-- It runs once per request, however many parameters ask for it.
-  `Depends(func, cache=False)` runs it each time.
 - `Annotated` names it once for all uses (`CurrentUser` above), then
   `def me(user: CurrentUser)`.
 
@@ -66,8 +67,6 @@ async def current_user(): ...  # as above
 app = App()
 api = app.group("/api", dependencies=[Depends(current_user)])  # every route of /api
 ```
-
-A group's dependencies run before its routes' own.
 
 ## Setup and teardown
 
@@ -119,9 +118,7 @@ async def tasks(user: CurrentUser, db=Depends(database)) -> list[Task]:
     return await db.tasks_of(user.id)
 ```
 
-- For a streamed response, the teardown waits until the stream is sent.
-- An error from the handler is raised at the `yield`, so `except` and
-  `finally` work there. The error still gets its usual response.
+The `finally` block runs after the handler, even if the handler fails.
 
 ## In tests
 
@@ -143,11 +140,17 @@ app.dependency_overrides[current_user] = lambda: User(id=1, name="test")
 
 replaces a dependency everywhere. See [Testing](testing.md).
 
-## Errors
+## In depth
 
-Validation errors from dependencies and from the handler come together
-in one 422. A dependency can also `raise Abort(response)` to send that
-exact response: a redirect to the sign-in page, say. See
-[Errors and hooks](errors-and-hooks.md).
+- **Once per request.** A dependency runs once per request, however many
+  parameters ask for it. `Depends(func, cache=False)` runs it each time.
+- **Order.** A group's dependencies run before its routes' own.
+- **Teardown.** For a streamed response, the teardown waits until the stream
+  is sent. An error from the handler is raised at the `yield`, so `except`
+  and `finally` work there. The error still gets its usual response.
+- **Errors.** Validation errors from dependencies and from the handler come
+  together in one 422. A dependency can also `raise Abort(response)` to send
+  that exact response: a redirect to the sign-in page, say. See
+  [Errors and hooks](errors-and-hooks.md).
 
 Next: [Errors and hooks](errors-and-hooks.md).

@@ -1,19 +1,22 @@
 # The built-in server
 
-Use this when you run your app on Linux or macOS and want the fastest setup, without installing an [ASGI](glossary.md#asgi) server.
-
-Korvex runs an app without an ASGI server, on Linux and macOS:
+Korvex can serve your app itself, on Linux and macOS, without an
+[ASGI](glossary.md#asgi) server (uvicorn, for example). Use it when you want
+the fastest setup: one command, nothing more to install.
 
 ```sh
 korvex run main:app --workers 3
 ```
 
-or, from Python, `app.run(workers=3)`. On the same CPU cores, it serves 21 to
-32% more requests than uvicorn, with 40% less memory (see
-[Performance](performance.md)).
+This serves the `app` found in `main.py` on `http://127.0.0.1:8000`, with 3
+[worker](glossary.md#worker) processes. From Python, `app.run(workers=3)`
+does the same.
 
-The app stays a plain [ASGI](glossary.md#asgi) app: uvicorn, Granian or a serverless platform
-run it too, and Windows needs one of them.
+On the same CPU cores, it serves 21 to 32% more requests than uvicorn, with
+40% less memory (see [Performance](performance.md)).
+
+The app stays a plain [ASGI](glossary.md#asgi) app: uvicorn, Granian or a
+serverless platform run it too, and Windows needs one of them.
 
 ## The korvex command
 
@@ -69,13 +72,15 @@ Each [event loop](glossary.md#event-loop) runs the startup and shutdown hooks. K
 every loop the first loop's connection pool, and asyncio objects only
 work on the loop that made them.
 
-## How it works
+## In depth
+
+### How it works
 
 A Rust thread per loop reads each request in full, without touching
 Python, then hands it to the asyncio loop that runs your handlers. A slow
 or huge upload never holds Python up.
 
-## Good to know
+### Good to know
 
 - `--max-requests` recycles workers: even with one worker, the server
   forks it and restarts it as a supervisor would. A clean restart never
