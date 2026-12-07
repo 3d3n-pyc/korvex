@@ -932,6 +932,7 @@ class App(_RouteDecorators):
         max_connections: int = 0,
         max_requests: int = 0,
         root_path: str = "",
+        uds_mode: int = 0o660,
     ) -> None:
         """Serves the app with the built-in server until Ctrl+C or SIGTERM (Linux and macOS only).
 
@@ -941,6 +942,7 @@ class App(_RouteDecorators):
         - `max_body`: bytes; larger bodies get a 413 (a route's `max_body` overrides it).
         - `read_timeout`: seconds a client gets to send headers, then body (408).
         - `uds`: a Unix socket path to listen on instead of host:port.
+        - `uds_mode`: the socket file's permissions (default `0o660`: owner and group).
         - `forwarded_allow_ips`: proxies trusted for `X-Forwarded-For`/`-Proto` (`"*"`: any).
         - `forwarded_host`: also take the forwarded host, only if your proxy sets it itself.
         - `access_log`: log each request to `korvex.access`.
@@ -973,6 +975,7 @@ class App(_RouteDecorators):
                 max_connections,
                 max_requests,
                 root_path,
+                uds_mode,
             ),
         )
 

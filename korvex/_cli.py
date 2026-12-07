@@ -18,6 +18,17 @@ def _non_negative(text: str) -> int:
     return value
 
 
+def _file_mode(text: str) -> int:
+    """An argparse type: octal permissions like 660 or 0o660, from 0 to 777."""
+    try:
+        value = int(text.removeprefix("0o"), 8)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be an octal number like 660") from None
+    if not 0 <= value <= 0o777:
+        raise argparse.ArgumentTypeError("must be between 0 and 777")
+    return value
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="korvex", description="Korvex: serve an app, or set up coding agents.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -26,6 +37,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     run.add_argument("--host", default="127.0.0.1", help="address to listen on (default: 127.0.0.1)")
     run.add_argument("--port", type=int, default=8000, help="port to listen on (default: 8000)")
     run.add_argument("--uds", help="listen on this Unix socket path instead of host and port")
+    run.add_argument(
+        "--uds-mode", type=_file_mode, default=0o660, help="octal permissions of the Unix socket (default: 660)"
+    )
     run.add_argument("--workers", type=int, default=1, help="worker processes (default: 1; about 3 per 4 CPU cores)")
     run.add_argument(
         "--threads",
@@ -94,6 +108,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         max_body=args.max_body,
         read_timeout=args.read_timeout,
         uds=args.uds,
+        uds_mode=args.uds_mode,
         forwarded_allow_ips=args.forwarded_allow_ips.split(","),
         access_log=args.access_log,
         ws_ping_interval=args.ws_ping_interval,

@@ -455,7 +455,7 @@ def test_unix_socket():
             self.sock.connect(path)
 
     process = start(0, UDS=path)
-    assert os.stat(path).st_mode & 0o777 == 0o666  # a proxy running as another user can connect
+    assert os.stat(path).st_mode & 0o777 == 0o660  # owner and group only
     connection = UnixConnection("localhost", timeout=5)
     connection.request("GET", "/client", headers={"X-Forwarded-For": "203.0.113.9"})
     response = connection.getresponse()
@@ -468,6 +468,22 @@ def test_unix_socket():
     code, _ = stop_and_collect(process)
     assert code == 0
     assert not os.path.exists(path)  # removed on stop
+
+
+def test_uds_mode():
+    import tempfile
+
+    from korvex import _serve
+
+    directory = tempfile.mkdtemp(prefix="kx", dir="/tmp")
+    path = os.path.join(directory, "korvex.sock")
+    listener = _serve._listen_unix(path, 0o600)
+    listener.close()
+    assert os.stat(path).st_mode & 0o777 == 0o600
+    for bad in (-1, 0o1000):
+        with pytest.raises(ValueError):
+            _serve._listen_unix(os.path.join(directory, "bad.sock"), bad)
+    assert not os.path.exists(os.path.join(directory, "bad.sock"))
 
 
 def test_access_log():

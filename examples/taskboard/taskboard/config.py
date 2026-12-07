@@ -1,7 +1,8 @@
 """Settings, read once from TASKBOARD_* environment variables.
 
-Every setting has a default that works on a laptop; production sets at
-least TASKBOARD_ADMIN_PASSWORD and TASKBOARD_SECURE_COOKIES.
+Every setting has a default that works on a laptop, except the password:
+TASKBOARD_ADMIN_PASSWORD must be set. Production also sets
+TASKBOARD_SECURE_COOKIES.
 """
 
 import os
@@ -11,12 +12,14 @@ from pathlib import Path
 import msgspec
 
 PREFIX = "TASKBOARD_"
+KNOWN_DEFAULTS = frozenset({"", "korvex", "password", "admin", "changeme"})
 
 
 class Settings(msgspec.Struct, frozen=True, kw_only=True):
     data_dir: str = "data"
     """Where the database goes."""
-    admin_password: str = "korvex"
+    admin_password: str = ""
+    """Required: the app refuses to start without it or with a known default."""
     session_hours: int = 8
     secure_cookies: bool = False
     """Send the session cookie over HTTPS only. Turn on behind HTTPS."""
@@ -31,6 +34,11 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True):
     @property
     def database(self) -> Path:
         return Path(self.data_dir) / "taskboard.db"
+
+    def check_password(self) -> None:
+        """Stop the app unless the admin password is set and not a known default."""
+        if self.admin_password.strip().lower() in KNOWN_DEFAULTS:
+            raise SystemExit(f"{PREFIX}ADMIN_PASSWORD must be set to a password of your own, not a default one")
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] = os.environ) -> "Settings":

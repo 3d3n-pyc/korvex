@@ -47,6 +47,7 @@ app.run("0.0.0.0", 8000, workers=3, graceful_timeout=10, forwarded_allow_ips=["1
 |---|---|---|
 | `--host`, `--port` | `127.0.0.1`, `8000` | Address to listen on. |
 | `--uds PATH` | | Listen on a Unix socket instead, for a proxy on the same machine. |
+| `--uds-mode OCTAL` | `660` | Permissions of the `--uds` socket file: owner and group by default. `666` lets any user connect. |
 | `--workers N` | `1` | [Worker](glossary.md#worker) processes sharing the port; about 3 per 4 CPU cores works best. A worker that crashes is restarted. |
 | `--max-connections N` | `0` (no limit) | Open connections per worker and thread (WebSockets count). Beyond it, new clients wait in the listen backlog, not refused, until one closes. Memory is bounded by about N × `--max-body`. |
 | `--max-requests N` | `0` (never) | A worker stops gracefully after about N HTTP requests (N plus a random 0 to 10%, so workers don't restart together) and a new one replaces it at once: a cap on slow memory leaks. Counted per worker, all its threads together; WebSocket handshakes aren't counted. |
@@ -92,7 +93,9 @@ or huge upload never holds Python up.
   answered by the app, so before hooks, exception handlers, after hooks
   and the access log see it.
 - A slow client can't make a stream or a WebSocket pile up in memory: once
-  1 MiB waits for it, the handler's next send waits.
+  1 MiB waits for it, the handler's next send waits. An HTTP or
+  WebSocket connection whose writes make no progress for `--read-timeout`
+  is closed.
 - A client can't flood a WebSocket handler: once 1 MiB of its messages
   waits for `receive()`, the server stops reading from it until the
   handler catches up. A send-only handler learns the client left from its

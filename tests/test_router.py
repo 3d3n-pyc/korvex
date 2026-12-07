@@ -99,7 +99,7 @@ def test_uuid_constraint(value, matches):
 
 def test_params_are_converted_by_their_constraint():
     router = make_router(("/u/{id:int}/{key:uuid}/{name}/{alias:str}/*rest", "x", "GET"))
-    key = "123E4567-E89B-12D3-A456-426614174000"
+    key = "123E4567-E89B-12D3-A456-426614174000"  # gitleaks:allow (test UUID, not a credential)
 
     _, params, _ = router.match(f"/u/-7/{key}/ada/al/a/b")
 

@@ -35,7 +35,7 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyList, PyString};
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch};
 
@@ -185,11 +185,41 @@ pub struct Shared {
     pub next_id: AtomicU64,
 }
 
+/// The path as the Python router sees it: `%XX` escapes decoded as UTF-8
+/// (bad bytes become U+FFFD), like `urllib.parse.unquote`.
+fn percent_decode(path: &str) -> String {
+    let bytes = path.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = match bytes[i..] {
+            [b'%', hi, lo, ..] => (char::from(hi).to_digit(16)).zip(char::from(lo).to_digit(16)),
+            _ => None,
+        };
+        if let Some((hi, lo)) = escaped {
+            #[allow(clippy::cast_possible_truncation)] // two hex digits fit a byte
+            out.push((hi * 16 + lo) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 impl Shared {
     /// The body size limit for a request: its route's, or the default.
     fn body_limit(&self, method: &str, path: &str) -> u64 {
         let Some(method) = Method::parse(method) else {
             return self.max_body;
+        };
+        let decoded;
+        let path = if path.contains('%') {
+            decoded = percent_decode(path);
+            &decoded
+        } else {
+            path
         };
         match self.body_limits.find(path, method, &mut Vec::new()) {
             Outcome::Matched(limit) => *limit,
@@ -661,6 +691,81 @@ impl Started {
     }
 }
 
+/// A stream whose writes must make progress: one that stays blocked for
+/// `limit` fails with `TimedOut`, so a client that stops reading can't hold
+/// its connection forever (hyper has no write timeout of its own).
+struct WriteDeadline<S> {
+    inner: S,
+    limit: Duration,
+    blocked: Option<Pin<Box<tokio::time::Sleep>>>,
+}
+
+impl<S> WriteDeadline<S> {
+    /// Applies the deadline to a write result: arms it when blocked, clears it otherwise.
+    fn track<T>(
+        &mut self,
+        cx: &mut Context<'_>,
+        polled: Poll<std::io::Result<T>>,
+    ) -> Poll<std::io::Result<T>> {
+        if polled.is_ready() {
+            self.blocked = None;
+            return polled;
+        }
+        let limit = self.limit;
+        let sleep = self
+            .blocked
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(limit)));
+        if sleep.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Err(std::io::ErrorKind::TimedOut.into()));
+        }
+        Poll::Pending
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for WriteDeadline<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for WriteDeadline<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        data: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        let polled = Pin::new(&mut self.inner).poll_write(cx, data);
+        self.track(cx, polled)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        let polled = Pin::new(&mut self.inner).poll_flush(cx);
+        self.track(cx, polled)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        let polled = Pin::new(&mut self.inner).poll_shutdown(cx);
+        self.track(cx, polled)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        let polled = Pin::new(&mut self.inner).poll_write_vectored(cx, bufs);
+        self.track(cx, polled)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
+}
+
 /// Serves one connection in its own task. It holds a `shutdown` receiver
 /// while it runs, which is how `accept_loop` knows when all are done, and
 /// the `permit` of its slot.
@@ -693,7 +798,14 @@ fn serve_connection<S>(
         let connection = http1::Builder::new()
             .timer(TokioTimer::new())
             .header_read_timeout(timeout)
-            .serve_connection(TokioIo::new(stream), service)
+            .serve_connection(
+                TokioIo::new(WriteDeadline {
+                    inner: stream,
+                    limit: timeout,
+                    blocked: None,
+                }),
+                service,
+            )
             .with_upgrades();
         let mut connection = std::pin::pin!(connection);
         // A client closing its connection early isn't an error worth reporting.

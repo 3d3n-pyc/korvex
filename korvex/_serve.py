@@ -70,6 +70,7 @@ class Config(NamedTuple):
     max_connections: int = 0  # open connections per worker and thread; 0 for no limit
     max_requests: int = 0  # HTTP requests a worker serves before it restarts, give or take 10%; 0 for never
     root_path: str = ""  # the prefix a proxy strips before forwarding; "" for none
+    uds_mode: int = 0o660  # permissions of the Unix socket file
 
 
 def run(app: App, host: str, port: int, *, workers: int, graceful_timeout: float, config: Config) -> None:
@@ -92,7 +93,7 @@ def run(app: App, host: str, port: int, *, workers: int, graceful_timeout: float
         )
     if config.access_log:
         _enable_access_log()
-    listener = _listen_unix(config.uds) if config.uds else _listen_tcp(host, port)
+    listener = _listen_unix(config.uds, config.uds_mode) if config.uds else _listen_tcp(host, port)
     try:
         if workers == 1 and config.max_requests == 0:
             serve_process(app, listener.detach(), graceful_timeout, config)
@@ -108,16 +109,18 @@ def _listen_tcp(host: str, port: int) -> socket.socket:
     return socket.create_server((host, port), family=family, backlog=2048)
 
 
-def _listen_unix(path: str) -> socket.socket:
+def _listen_unix(path: str, mode: int = 0o660) -> socket.socket:
+    if not 0 <= mode <= 0o777:
+        raise ValueError(f"uds_mode must be between 0 and 0o777, got {mode!r}")
     # A socket file left by a killed server blocks the bind. Remove only a
     # socket, never a regular file.
     if os.path.exists(path) and stat.S_ISSOCK(os.stat(path).st_mode):
         os.unlink(path)
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(path)
-    # Let a proxy running as another user connect, as uvicorn does; restrict
-    # with the directory's permissions.
-    os.chmod(path, 0o666)
+    # Owner and group only by default: put the proxy in the socket's group,
+    # or widen the mode with uds_mode.
+    os.chmod(path, mode)
     listener.listen(2048)
     return listener
 

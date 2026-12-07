@@ -281,6 +281,10 @@ impl<T: Clone> Node<T> {
         method: Method,
         params: &mut Params<'a>,
     ) -> Outcome<'a, T> {
+        // An empty segment matches nothing; a trailing run of slashes is fine.
+        if path.trim_end_matches('/').contains("//") {
+            return Outcome::NotFound;
+        }
         self.find_from(Segments::new(path), method, params)
     }
 
@@ -395,6 +399,22 @@ mod tests {
             root.insert(pattern, *method, route(handler)).unwrap();
         }
         root
+    }
+
+    #[test]
+    fn empty_segment_matches_nothing() {
+        let root = tree(&[
+            ("/admin", Get, "admin"),
+            ("/a/{x}", Get, "ax"),
+            ("/", Get, "root"),
+        ]);
+        let find = |p: &str| {
+            let mut params = Vec::new();
+            matches!(root.find(p, Get, &mut params), Outcome::Matched(_))
+        };
+        assert!(find("/admin") && find("/admin/") && find("/admin//") && find("//"));
+        assert!(!find("//admin") && !find("/a//b"));
+        assert!(!find("//admin/") && !find("/a//x"));
     }
 
     /// Summarizes a lookup as `"handler"`, `"404"` or `"405 GET,POST"`,

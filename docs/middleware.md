@@ -140,6 +140,9 @@ CORS headers, errors included.
 - Behind a proxy, trust it with `--forwarded-allow-ips`, or every client
   counts as the proxy. Requests with no client address at all share one
   limit.
+- The default key groups IPv6 clients by their /64 network, so changing
+  addresses within one network doesn't escape the limit. An IPv4 client
+  counts by its address, and an IPv4-mapped IPv6 address as its IPv4 one.
 
 ### Where the counts live
 
