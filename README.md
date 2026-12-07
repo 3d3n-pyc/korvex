@@ -2,8 +2,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/3d3n-pyc/korvex/main/docs/assets/banner-dark.svg">
-  <img alt="Korvex: Python web apps, at Rust speed." src="https://raw.githubusercontent.com/3d3n-pyc/korvex/main/docs/assets/banner-light.svg" width="440">
+  <img alt="Korvex" src="https://raw.githubusercontent.com/3d3n-pyc/korvex/main/docs/assets/banner-light.svg" width="380">
 </picture>
+
+*Python web apps, at Rust speed.*
 
 [![PyPI](https://img.shields.io/pypi/v/korvex.svg)](https://pypi.org/project/korvex/)
 [![Python versions](https://img.shields.io/pypi/pyversions/korvex.svg)](https://pypi.org/project/korvex/)
