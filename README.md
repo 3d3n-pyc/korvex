@@ -4,6 +4,7 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/korvex.svg)](https://pypi.org/project/korvex/)
 [![CI](https://github.com/3d3n-pyc/korvex/actions/workflows/ci.yml/badge.svg)](https://github.com/3d3n-pyc/korvex/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CybeDefend: SHIP](https://www.cybedefend.com/badge/ship.svg)](https://www.cybedefend.com/badge)
 
 A fast Python web framework, with a router and an HTTP server written in
 Rust.

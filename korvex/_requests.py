@@ -249,7 +249,7 @@ class Request(Connection):
         """Reads the body as JSON; invalid JSON answers a 400."""
         try:
             return json.loads(await self.body())
-        except (json.JSONDecodeError, UnicodeDecodeError):
+        except (ValueError, RecursionError):
             raise HTTPException(400, "invalid JSON body") from None
 
     async def form(self) -> FormData:

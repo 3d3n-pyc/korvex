@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+Security fixes in the request path, the built-in server and the taskboard
+example. One breaking change: the permissions of the `--uds` socket file.
+
+- **Breaking: the `--uds` socket is created with mode 0o660 (was 0o666).**
+  Only its owner and group can connect. If the proxy runs as another user,
+  add that user to the socket's group, or keep the old access with
+  `--uds-mode 666` (or `App.run(uds_mode=0o666)`). To update: check that
+  your proxy can still connect, and if not, do one of those two things.
+- **Added: `--uds-mode`, the socket file's permissions.** Octal, `660` by
+  default; `App.run(uds_mode=...)` takes the same value.
+- **Security: a non-ASCII byte in `X-Forwarded-For` no longer hides the
+  client's address.** The whole header used to be dropped; now only the bad
+  entry is. To update: nothing.
+- **Security: a route's own `max_body` can't be bypassed by percent-encoding
+  the path.** The limit now uses the decoded path. To update: nothing.
+- **Security: the built-in server closes stalled connections.** An HTTP
+  or WebSocket connection whose writes make no progress for `read_timeout`
+  is closed. A client that reads very slowly may need a longer
+  `--read-timeout`. To update: nothing otherwise.
+- **Security: a path with an empty segment (`//admin`) answers 404.** It
+  used to reach the route while `request.path` kept the raw form, so a hook
+  checking a prefix could be skipped. The router matches nothing for such a
+  path (a trailing run of slashes is still fine), so the standalone
+  `korvex.router` behaves the same. To update: nothing.
+- **Fixed: `request.json()` answers 400, not 500, for deeply nested JSON or
+  for integers too long to parse.** To update: nothing.
+- **Security: `rate_limit()` groups IPv6 clients by their /64 network.**
+  An IPv4-mapped address counts as its IPv4 address. To update: nothing.
+- **Security: the `/docs` page pins swagger-ui-dist 5.36.0 with Subresource
+  Integrity hashes.** To update: nothing.
+- **Changed: the taskboard example needs `TASKBOARD_ADMIN_PASSWORD`.** It
+  refuses to start without it (no default), limits sign-ins to 5 a minute,
+  installs `csrf()`, and closes `/live` sockets whose session ended. To
+  update: set `TASKBOARD_ADMIN_PASSWORD` before starting it.
+
 ## 1.0.0rc9
 
 `korvex build`, to minify and precompress static files at deploy time.

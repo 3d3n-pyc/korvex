@@ -96,10 +96,11 @@ korvex run main:app --workers 3 --uds /run/korvex/korvex.sock
 - `--workers`: about 3 per 4 CPU cores. Each [worker](glossary.md#worker) is a
   separate process, restarted if it crashes.
 - `--uds`: only processes on the machine can reach the app. The socket
-  file is writable by every user, as with uvicorn, so a proxy running as
-  another user can connect; restrict access with the permissions of its
-  directory (`/run/korvex` here). Keep the path short: macOS allows 104
-  characters.
+  file has mode `660`, so only its owner and group can connect: run the
+  proxy as the socket's owner, or add its user to the socket's group. To let
+  any user connect instead, pass `--uds-mode 666`, and restrict access with
+  the permissions of the directory (`/run/korvex` here). Keep the path
+  short: macOS allows 104 characters.
 - Requests through the socket are trusted: `request.client` and
   `request.scheme` come from the proxy's `X-Forwarded-For` and
   `X-Forwarded-Proto`. `Host` is the one nginx sets

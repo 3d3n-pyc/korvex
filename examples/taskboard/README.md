@@ -12,6 +12,9 @@ settings, and its own tests. It needs Python 3.10 or later.
 
 ## Run it
 
+Set `TASKBOARD_ADMIN_PASSWORD` to a password of your own first: the app
+refuses to start without it.
+
 From this folder, with the repository's environment (after
 `uv run maturin develop --release` at the root):
 
@@ -20,7 +23,7 @@ uv run --project ../.. python -m taskboard     # built-in server (Linux, macOS)
 uv run --project ../.. pytest                  # the tests
 ```
 
-Then open http://127.0.0.1:8000 and sign in with the password `korvex`.
+Then open http://127.0.0.1:8000 and sign in with that password.
 The API is described at http://127.0.0.1:8000/docs. Press `?` in the app
 for the keyboard shortcuts.
 
@@ -205,7 +208,7 @@ All optional, as `TASKBOARD_*` environment variables (see `config.py`):
 | Variable | Default | |
 |---|---|---|
 | `TASKBOARD_DATA_DIR` | `data` | where the database goes |
-| `TASKBOARD_ADMIN_PASSWORD` | `korvex` | change it: the app warns at startup otherwise |
+| `TASKBOARD_ADMIN_PASSWORD` | none | required: the app refuses to start without it |
 | `TASKBOARD_SESSION_HOURS` | `8` | |
 | `TASKBOARD_SECURE_COOKIES` | `false` | `true` behind HTTPS |
 | `TASKBOARD_CORS_ORIGINS` | | comma-separated sites allowed to call the API |

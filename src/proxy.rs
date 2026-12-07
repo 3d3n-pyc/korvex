@@ -174,14 +174,17 @@ fn valid_host(host: &str) -> Option<String> {
 }
 
 /// Every comma-separated value of a header, in order, over all its lines.
+/// An entry that isn't visible ASCII is dropped alone: the rest of its line
+/// (the address a proxy appended) still counts.
 fn values<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Vec<&'a str> {
     headers
         .get_all(name)
         .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .map(str::trim)
-        .filter(|entry| !entry.is_empty())
+        .flat_map(|value| value.as_bytes().split(|&b| b == b','))
+        .filter_map(|entry| std::str::from_utf8(entry.trim_ascii()).ok())
+        .filter(|entry| {
+            !entry.is_empty() && entry.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
+        })
         .collect()
 }
 

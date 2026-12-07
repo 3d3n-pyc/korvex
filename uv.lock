@@ -1728,11 +1728,11 @@ wheels = [
 
 [[package]]
 name = "korbase"
-version = "0.1.0a6"
+version = "0.1.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/57/bc/d7b7ef7ed0e56370a280822f39f3611dd31e0717061911e7570172558b03/korbase-0.1.0a6.tar.gz", hash = "sha256:358079c55e8e480a8052c4bd62f4578189dc42fbf9ffba3656d52e8d4f17597c", size = 255664, upload-time = "2026-12-02T19:10:56.941Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f1/7c/a2c86d4253b22e2da4dba8d78a82d6e2481f0f7a5227c31779ab30bdc437/korbase-0.1.0.tar.gz", hash = "sha256:c0275f7f41b3e7aaeb2932ecaa769d8c14964d1a9e6eba4ea9bbadf91f804f0b", size = 313681, upload-time = "2026-12-04T15:58:18.607Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/18/16/51b4eb64f5b10885b3fb1aceb08ebb135487564e184718c97cef2e07eb43/korbase-0.1.0a6-py3-none-any.whl", hash = "sha256:3a1798b1b0995cd7fd933ba2d4c13a8d6206d99397acf93153643371a1a58a1e", size = 74026, upload-time = "2026-12-02T19:10:55.497Z" },
+    { url = "https://files.pythonhosted.org/packages/84/ef/d8c52ff68d08881d290e7aa096045f40d85ec2fcad9abeddd7b134cc6206/korbase-0.1.0-py3-none-any.whl", hash = "sha256:7fa256f6d102cbb90e476e240be6393c847ac4fec40276eba178ee375425e004", size = 91070, upload-time = "2026-12-04T15:58:17.278Z" },
 ]
 
 [[package]]
@@ -1851,7 +1851,7 @@ dev = [
     { name = "brotli", specifier = ">=1.2.1" },
     { name = "coverage", specifier = ">=7.10" },
     { name = "hypothesis", specifier = ">=6.140" },
-    { name = "korbase", specifier = ">=0.1.0a6" },
+    { name = "korbase", specifier = ">=0.1.0" },
     { name = "korpress", specifier = ">=0.1.0a1" },
     { name = "maturin", specifier = ">=1.14,<2.0" },
     { name = "msgspec", specifier = ">=0.20.0" },

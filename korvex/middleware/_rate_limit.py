@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import ipaddress
 import logging
 import math
 import threading
@@ -12,6 +13,7 @@ import weakref
 from collections.abc import Awaitable, Callable, Hashable
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Optional, Protocol
 
 from korvex._response import Response
@@ -181,7 +183,21 @@ class RedisStore:
 def _client_address(request: Connection) -> Optional[Hashable]:
     # An unknown address shares one limit rather than escaping it: behind a
     # proxy that doesn't send X-Forwarded-For, every address is unknown.
-    return request.client[0] if request.client else "unknown"
+    return _network_key(request.client[0]) if request.client else "unknown"
+
+
+@lru_cache(maxsize=4096)
+def _network_key(host: str) -> str:
+    """Groups an IPv6 address by its /64 network; IPv4 and anything unparsable stay as they are."""
+    if ":" not in host:
+        return host
+    try:
+        address = ipaddress.IPv6Address(host.partition("%")[0])
+    except ValueError:
+        return host
+    if address.ipv4_mapped is not None:
+        return str(address.ipv4_mapped)
+    return f"{ipaddress.IPv6Network((int(address) >> 64 << 64, 64)).network_address}/64"
 
 
 _decision: ContextVar[Optional[Decision]] = ContextVar("korvex_rate_limit", default=None)
@@ -199,7 +215,8 @@ def rate_limit(
     """Allows each key `requests` requests per `per` seconds; beyond, a 429 with Retry-After.
 
     - `key(request)`: who the limit applies to, the client's address by default
-      (unknown addresses share one limit); `None` exempts a request.
+      (an IPv6 client is grouped by its /64 network, an IPv4-mapped one counts as
+      its IPv4 address, unknown addresses share one limit); `None` exempts a request.
     - `store`: where the state lives, a `MemoryStore` by default.
     - `headers`: send RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset.
 
