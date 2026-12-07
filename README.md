@@ -74,7 +74,8 @@ goes. Every change is in the [changelog](https://github.com/3d3n-pyc/korvex/blob
 
 Optional extras, for example `pip install "korvex[brotli]"`:
 
-- `serve`: uvicorn, to run the app on an ASGI server (Windows needs one).
+- `serve`: uvicorn, to run Korvex on Windows, where the built-in server
+  doesn't run (`uvicorn main:app`), or on any ASGI setup.
 - `redis`: the Redis client, for `RedisStore` (rate limiting shared by workers).
 - `brotli`: Brotli compression, for `compress()` and for `korvex build`.
 - `minify`: korpress, so `korvex build` minifies HTML, CSS and JavaScript.
