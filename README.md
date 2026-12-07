@@ -1,31 +1,76 @@
+<div align="center">
+
 # Korvex
+
+**Python web apps, at Rust speed.**
 
 [![PyPI](https://img.shields.io/pypi/v/korvex.svg)](https://pypi.org/project/korvex/)
 [![Python versions](https://img.shields.io/pypi/pyversions/korvex.svg)](https://pypi.org/project/korvex/)
 [![CI](https://github.com/3d3n-pyc/korvex/actions/workflows/ci.yml/badge.svg)](https://github.com/3d3n-pyc/korvex/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/3d3n-pyc/korvex/blob/main/LICENSE)
 [![CybeDefend: SHIP](https://www.cybedefend.com/badge/ship.svg)](https://www.cybedefend.com/badge)
 
-A fast Python web framework, with a router and an HTTP server written in
-Rust.
+A Python web framework with a router and an HTTP server written in Rust.
 
-- **Simple**: a function per route; its parameters say what it reads.
-- **Typed**: parameters and bodies validated with msgspec or pydantic,
-  described in OpenAPI, with Swagger UI.
-- **Fast**: among the fastest Python frameworks on one core; its own
-  server serves more than uvicorn, Granian, Robyn and FastrAPI on the
-  same cores, with less memory.
-- **Complete**: dependencies, WebSockets, server-side HTML templates, a
-  test client, ready-made middleware, and its own server, with workers and
-  threads.
-
-Korvex 1.0 is released: the API is stable. Nothing breaks without a 2.0,
-and a deprecated feature warns for at least two minor versions before it
-goes. Every change is in the [changelog](CHANGELOG.md).
+</div>
 
 ```sh
 pip install korvex
 ```
+
+```python
+from korvex import App, Response
+
+app = App()
+
+
+@app.get("/double/{n:int}")
+def double(n: int):
+    return Response.json({"double": n * 2})
+
+
+if __name__ == "__main__":
+    app.run()
+```
+
+Run it with `python app.py`, then open <http://127.0.0.1:8000/double/21>.
+You see:
+
+```json
+{"double": 42}
+```
+
+Requests per second on the same 4 CPU cores, each server with its best
+number of workers:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/3d3n-pyc/korvex/main/docs/servers-dark.svg">
+  <img alt="Requests per second on the same 4 CPU cores, with 200 and 1,000 clients: Korvex built-in server 169.5k and 166.4k, Granian with the Korvex app 132.2k and 145.8k, uvicorn with the Korvex app 122.9k and 116.0k, Robyn 94.4k and 91.8k, FastrAPI 62.6k and 72.7k." src="https://raw.githubusercontent.com/3d3n-pyc/korvex/main/docs/servers-light.svg">
+</picture>
+
+<p align="center">
+  <a href="#why-korvex">Why Korvex</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#the-guide">Guide</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
+
+## Why Korvex
+
+- **Simple**: one function per route. Its parameters say what it reads.
+- **Typed**: parameters and bodies are validated with msgspec or pydantic
+  and described in OpenAPI, with Swagger UI included.
+- **Fast**: among the fastest Python frameworks on one core. Its own
+  server serves more than uvicorn, Granian, Robyn and FastrAPI on the
+  same cores, with less memory.
+- **Complete**: dependencies, WebSockets, server-side HTML templates, a
+  test client, ready-made middleware, and its own server with workers and
+  threads.
+
+Korvex 1.0 is out and the API is stable. Nothing breaks without a 2.0,
+and a deprecated feature warns for at least two minor versions before it
+goes. Every change is in the [changelog](https://github.com/3d3n-pyc/korvex/blob/main/CHANGELOG.md).
 
 Optional extras, for example `pip install "korvex[brotli]"`:
 
@@ -80,32 +125,27 @@ def test_get_task():
 
 Also on the [documentation site](https://3d3n-pyc.github.io/korvex/), with
 the API reference. Using an AI coding agent? Run `korvex agents` in your
-project to install a Korvex skill ([more](docs/ai.md)).
+project to install a Korvex skill ([more](https://3d3n-pyc.github.io/korvex/ai/)).
 
-- [Routes](docs/routes.md): path parameters, groups, hosts, links, static files, and `korvex build` to minify and precompress them.
-- [Requests and responses](docs/requests-and-responses.md): what a handler gets and returns, streams, Server-Sent Events, background tasks.
-- [Validation](docs/validation.md): typed parameters, JSON bodies, headers, cookies, forms.
-- [Dependencies](docs/dependencies.md): signing in, database connections, shared checks.
-- [Errors and hooks](docs/errors-and-hooks.md): errors, code around every request, startup and shutdown.
-- [WebSockets](docs/websockets.md)
-- [Templates](docs/templates.md): server-rendered HTML, with escaping and hashed static URLs.
-- [OpenAPI and security](docs/openapi.md): statuses, tags, documented errors, Bearer and API keys.
-- [Ready-made middleware](docs/middleware.md): CORS, request IDs, rate limiting, compression.
-- [Sessions and CSRF](docs/sessions.md): signed cookie sessions, flash messages, protection against cross-site forms.
-- [Testing](docs/testing.md)
-- [The built-in server](docs/server.md) and [deployment](docs/deployment.md): the `korvex` command, nginx, Caddy, Docker (with a `korvex build` step), AWS Lambda.
+- [Routes](https://3d3n-pyc.github.io/korvex/routes/): path parameters, groups, hosts, links, static files, and `korvex build` to minify and precompress them.
+- [Requests and responses](https://3d3n-pyc.github.io/korvex/requests-and-responses/): what a handler gets and returns, streams, Server-Sent Events, background tasks.
+- [Validation](https://3d3n-pyc.github.io/korvex/validation/): typed parameters, JSON bodies, headers, cookies, forms.
+- [Dependencies](https://3d3n-pyc.github.io/korvex/dependencies/): signing in, database connections, shared checks.
+- [Errors and hooks](https://3d3n-pyc.github.io/korvex/errors-and-hooks/): errors, code around every request, startup and shutdown.
+- [WebSockets](https://3d3n-pyc.github.io/korvex/websockets/)
+- [Templates](https://3d3n-pyc.github.io/korvex/templates/): server-rendered HTML, with escaping and hashed static URLs.
+- [OpenAPI and security](https://3d3n-pyc.github.io/korvex/openapi/): statuses, tags, documented errors, Bearer and API keys.
+- [Ready-made middleware](https://3d3n-pyc.github.io/korvex/middleware/): CORS, request IDs, rate limiting, compression.
+- [Sessions and CSRF](https://3d3n-pyc.github.io/korvex/sessions/): signed cookie sessions, flash messages, protection against cross-site forms.
+- [Testing](https://3d3n-pyc.github.io/korvex/testing/)
+- [The built-in server](https://3d3n-pyc.github.io/korvex/server/) and [deployment](https://3d3n-pyc.github.io/korvex/deployment/): the `korvex` command, nginx, Caddy, Docker (with a `korvex build` step), AWS Lambda.
 
-[`examples/`](examples/) goes from a few lines to a
-[complete app](examples/taskboard/).
+[`examples/`](https://github.com/3d3n-pyc/korvex/tree/main/examples/) goes from a few lines to a
+[complete app](https://github.com/3d3n-pyc/korvex/tree/main/examples/taskboard/).
 
 ## Performance
 
-The same app on 4 CPU cores, each server with its best number of workers:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/servers-dark.svg">
-  <img alt="Requests per second on the same 4 CPU cores, with 200 and 1,000 clients: Korvex built-in server 169.5k and 166.4k, Granian with the Korvex app 132.2k and 145.8k, uvicorn with the Korvex app 122.9k and 116.0k, Robyn 94.4k and 91.8k, FastrAPI 62.6k and 72.7k." src="docs/servers-light.svg">
-</picture>
+The chart above, with more numbers:
 
 - On one core with uvicorn, Korvex serves 37.0k requests/s; Falcon
   30.3k, Starlette 3.0k to 31.2k, FastAPI 1.7k to 12.9k.
@@ -113,7 +153,7 @@ The same app on 4 CPU cores, each server with its best number of workers:
 - On free-threaded Python, one worker with 2 threads serves 47% more than
   one thread, with about a quarter of the memory of 4 workers.
 
-[Performance](docs/performance.md) has every benchmark and how to run them.
+[Performance](https://3d3n-pyc.github.io/korvex/performance/) has every benchmark and how to run them.
 
 ## Contributing
 
@@ -122,11 +162,11 @@ uv sync                            # the tools, and Korvex built from source
 uv run pytest
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the code layout and every check CI
-runs; [ROADMAP.md](ROADMAP.md) what's planned. Report a vulnerability
-privately, as [SECURITY.md](SECURITY.md) explains. Everyone follows the
-[code of conduct](CODE_OF_CONDUCT.md).
+[CONTRIBUTING.md](https://github.com/3d3n-pyc/korvex/blob/main/CONTRIBUTING.md) has the code layout and every check CI
+runs; [ROADMAP.md](https://github.com/3d3n-pyc/korvex/blob/main/ROADMAP.md) what's planned. Report a vulnerability
+privately, as [SECURITY.md](https://github.com/3d3n-pyc/korvex/blob/main/SECURITY.md) explains. Everyone follows the
+[code of conduct](https://github.com/3d3n-pyc/korvex/blob/main/CODE_OF_CONDUCT.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/3d3n-pyc/korvex/blob/main/LICENSE)
