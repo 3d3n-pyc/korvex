@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Docs
+
+- The documentation site is built with Zensical instead of MkDocs Material. Build it with `uv run --group docs zensical build --strict --clean`.
+
 ## 1.0.0
 
 The first stable release. From now on nothing breaks without a 2.0, and a
