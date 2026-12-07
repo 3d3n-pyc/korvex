@@ -14,7 +14,13 @@
 
 <a href="https://www.cybedefend.com/badge"><img src="https://www.cybedefend.com/badge/ship.svg" alt="CybeDefend: SHIP" height="36"></a>
 
-A Python web framework with a router and an HTTP server written in Rust.
+<p>
+  <a href="#why-korvex">Why Korvex</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#the-guide">Guide</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
 
 </div>
 
@@ -52,15 +58,9 @@ number of workers:
   <img alt="Requests per second on the same 4 CPU cores, with 200 and 1,000 clients: Korvex built-in server 169.5k and 166.4k, Granian with the Korvex app 132.2k and 145.8k, uvicorn with the Korvex app 122.9k and 116.0k, Robyn 94.4k and 91.8k, FastrAPI 62.6k and 72.7k." src="https://raw.githubusercontent.com/3d3n-pyc/korvex/main/docs/servers-light.svg">
 </picture>
 
-<p align="center">
-  <a href="#why-korvex">Why Korvex</a> ·
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#the-guide">Guide</a> ·
-  <a href="#performance">Performance</a> ·
-  <a href="#contributing">Contributing</a>
-</p>
-
 ## Why Korvex
+
+A Python web framework with a router and an HTTP server written in Rust.
 
 - **Simple**: one function per route. Its parameters say what it reads.
 - **Typed**: parameters and bodies are validated with msgspec or pydantic
@@ -76,7 +76,10 @@ Korvex 1.0 is out and the API is stable. Nothing breaks without a 2.0,
 and a deprecated feature warns for at least two minor versions before it
 goes. Every change is in the [changelog](https://github.com/3d3n-pyc/korvex/blob/main/CHANGELOG.md).
 
-Optional extras, for example `pip install "korvex[brotli]"`:
+## Quickstart
+
+`pip install korvex` is all you need. Optional extras each add one
+thing, for example `pip install "korvex[brotli]"`:
 
 - `serve`: uvicorn, to run Korvex on Windows, where the built-in server
   doesn't run (`uvicorn main:app`), or on any ASGI setup.
@@ -84,7 +87,7 @@ Optional extras, for example `pip install "korvex[brotli]"`:
 - `brotli`: Brotli compression, for `compress()` and for `korvex build`.
 - `minify`: korpress, so `korvex build` minifies HTML, CSS and JavaScript.
 
-## Quickstart
+A small typed API, with Swagger UI:
 
 ```python
 import msgspec                       # or pydantic: pip install korvex msgspec
