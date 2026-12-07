@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+The first stable release. From now on nothing breaks without a 2.0, and a
+deprecated feature warns for at least two minor versions before it goes.
 
 Security fixes in the request path, the built-in server and the taskboard
-example. One breaking change: the permissions of the `--uds` socket file.
+example. One breaking change is still in it: the permissions of the `--uds`
+socket file, now 0o660. To update, check that your proxy can still connect
+(see the first entry below).
 
 - **Breaking: the `--uds` socket is created with mode 0o660 (was 0o666).**
   Only its owner and group can connect. If the proxy runs as another user,

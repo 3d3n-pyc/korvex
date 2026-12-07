@@ -12,7 +12,7 @@ license = "MIT"
 authors = [{ name = "Maxime Lefevre" }]
 keywords = ["web", "framework", "asgi", "http", "server", "router", "rust", "openapi", "websocket", "free-threading"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
     "Framework :: AsyncIO",
     "Intended Audience :: Developers",

@@ -19,15 +19,15 @@ Rust.
   test client, ready-made middleware, and its own server, with workers and
   threads.
 
-Korvex 1.0 is in release candidates: what rc1 froze won't break; features
-added since can still change until 1.0.0. Install with
-`pip install --pre korvex`. Every change is in the [changelog](CHANGELOG.md).
+Korvex 1.0 is released: the API is stable. Nothing breaks without a 2.0,
+and a deprecated feature warns for at least two minor versions before it
+goes. Every change is in the [changelog](CHANGELOG.md).
 
 ```sh
-pip install --pre korvex
+pip install korvex
 ```
 
-Optional extras, for example `pip install --pre "korvex[brotli]"`:
+Optional extras, for example `pip install "korvex[brotli]"`:
 
 - `serve`: uvicorn, to run the app on an ASGI server (Windows needs one).
 - `redis`: the Redis client, for `RedisStore` (rate limiting shared by workers).
@@ -37,7 +37,7 @@ Optional extras, for example `pip install --pre "korvex[brotli]"`:
 ## Quickstart
 
 ```python
-import msgspec                       # or pydantic: pip install --pre korvex msgspec
+import msgspec                       # or pydantic: pip install korvex msgspec
 
 from korvex import App, HTTPException
 
@@ -104,14 +104,14 @@ The same app on 4 CPU cores, each server with its best number of workers:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/servers-dark.svg">
-  <img alt="Requests per second on the same 4 CPU cores, with 200 and 1,000 clients: Korvex built-in server 142.7k and 145.4k, Granian with the Korvex app 123.9k and 134.1k, uvicorn with the Korvex app 117.5k and 110.4k, Robyn 95.7k and 91.7k, FastrAPI 61.4k and 67.1k." src="docs/servers-light.svg">
+  <img alt="Requests per second on the same 4 CPU cores, with 200 and 1,000 clients: Korvex built-in server 169.5k and 166.4k, Granian with the Korvex app 132.2k and 145.8k, uvicorn with the Korvex app 122.9k and 116.0k, Robyn 94.4k and 91.8k, FastrAPI 62.6k and 72.7k." src="docs/servers-light.svg">
 </picture>
 
-- On one core with uvicorn, Korvex serves 34.4k requests/s; Falcon
-  30.5k, Starlette 3.0k to 30.3k, FastAPI 1.6k to 12.6k.
+- On one core with uvicorn, Korvex serves 37.0k requests/s; Falcon
+  30.3k, Starlette 3.0k to 31.2k, FastAPI 1.7k to 12.9k.
 - With validation, a request takes 16.6 µs in Korvex, 73.5 µs in FastAPI.
-- On free-threaded Python, one worker with 3 threads serves 57% more than
-  one thread, with a third of the memory of 4 workers.
+- On free-threaded Python, one worker with 2 threads serves 47% more than
+  one thread, with about a quarter of the memory of 4 workers.
 
 [Performance](docs/performance.md) has every benchmark and how to run them.
 

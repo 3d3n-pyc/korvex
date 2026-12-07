@@ -7,7 +7,7 @@ any [ASGI](glossary.md#asgi) server, including serverless platforms.
 The simplest way to run it, on your own machine or server:
 
 ```sh
-pip install --pre korvex
+pip install korvex
 korvex run main:app --workers 3
 ```
 
@@ -89,7 +89,7 @@ proxy on the same machine, use a Unix socket (a file that two programs on
 the same machine talk through, instead of a network port):
 
 ```sh
-pip install --pre korvex
+pip install korvex
 korvex run main:app --workers 3 --uds /run/korvex/korvex.sock
 ```
 
@@ -164,7 +164,7 @@ For Windows, where the built-in server isn't available, or to keep an
 ASGI server:
 
 ```sh
-pip install --pre "korvex[serve]"
+pip install "korvex[serve]"
 uvicorn main:app --host 127.0.0.1 --port 8000 --workers 4 \
     --proxy-headers --forwarded-allow-ips 127.0.0.1
 ```

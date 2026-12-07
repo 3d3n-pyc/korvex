@@ -2,13 +2,12 @@
 
 ## Supported versions
 
-Korvex is at 1.0 release candidates: fixes go into the latest release
-only. Upgrade to it to get them.
+Fixes go into the latest 1.x release only. Upgrade to it to get them.
 
 | Version                         | Supported |
 | ------------------------------- | --------- |
-| latest 1.0 release candidate    | yes       |
-| older                           | no        |
+| 1.x (latest)                    | yes       |
+| older, release candidates       | no        |
 
 ## Reporting a vulnerability
 

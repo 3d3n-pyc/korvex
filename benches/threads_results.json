@@ -1,65 +1,65 @@
 {
   "3.14t, 1 worker, 1 thread": {
     "connections": 200,
-    "requests_per_second": 71095.51848171906,
-    "p99_ms": 4.610463,
+    "requests_per_second": 108318.05402313614,
+    "p99_ms": 2.038498,
     "failed": 0,
-    "peak_rss_mb": 38.7109375
+    "peak_rss_mb": 43.4375
   },
   "3.14t, 1 worker, 2 threads": {
     "connections": 200,
-    "requests_per_second": 98838.83644006393,
-    "p99_ms": 3.7905740000000003,
+    "requests_per_second": 159432.5063916642,
+    "p99_ms": 1.445326,
     "failed": 0,
-    "peak_rss_mb": 43.30859375
+    "peak_rss_mb": 48.87890625
   },
   "3.14t, 1 worker, 3 threads": {
     "connections": 200,
-    "requests_per_second": 111316.62891453084,
-    "p99_ms": 4.598271,
+    "requests_per_second": 151353.37108492304,
+    "p99_ms": 8.085251,
     "failed": 0,
-    "peak_rss_mb": 45.859375
+    "peak_rss_mb": 51.57421875
   },
   "3.14t, 1 worker, 4 threads": {
     "connections": 200,
-    "requests_per_second": 103378.3637310237,
-    "p99_ms": 6.025373,
+    "requests_per_second": 148057.5073182168,
+    "p99_ms": 7.09453,
     "failed": 0,
-    "peak_rss_mb": 49.11328125
+    "peak_rss_mb": 53.01953125
   },
   "3.14t, 2 workers, 1 thread": {
     "connections": 200,
-    "requests_per_second": 119674.31674653987,
-    "p99_ms": 3.0876240000000004,
+    "requests_per_second": 186971.9972727264,
+    "p99_ms": 1.353933,
     "failed": 0,
-    "peak_rss_mb": 97.91015625
+    "peak_rss_mb": 112.1328125
   },
   "3.14t, 4 workers, 1 thread": {
     "connections": 200,
-    "requests_per_second": 116183.0425593322,
-    "p99_ms": 4.069571,
+    "requests_per_second": 178373.59268029654,
+    "p99_ms": 3.4919059999999997,
     "failed": 0,
-    "peak_rss_mb": 158.765625
+    "peak_rss_mb": 181.21484375
   },
   "GIL, 1 worker, 1 thread": {
     "connections": 200,
-    "requests_per_second": 59301.25253654728,
-    "p99_ms": 4.940571,
+    "requests_per_second": 101410.68239868668,
+    "p99_ms": 2.298621,
     "failed": 0,
-    "peak_rss_mb": 32.125
+    "peak_rss_mb": 37.3046875
   },
   "GIL, 1 worker, 2 threads": {
     "connections": 200,
-    "requests_per_second": 58653.38747827487,
-    "p99_ms": 2.454396,
+    "requests_per_second": 97094.4064883511,
+    "p99_ms": 1.212272,
     "failed": 0,
-    "peak_rss_mb": 32.63671875
+    "peak_rss_mb": 37.890625
   },
   "GIL, 4 workers, 1 thread": {
     "connections": 200,
-    "requests_per_second": 98303.58801407156,
-    "p99_ms": 4.586135,
+    "requests_per_second": 164031.8049711536,
+    "p99_ms": 2.701057,
     "failed": 0,
-    "peak_rss_mb": 123.84765625
+    "peak_rss_mb": 141.55078125
   }
 }
