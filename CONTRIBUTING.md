@@ -108,7 +108,7 @@ The docs are Markdown in `docs/`, published at
 docstrings. To preview them:
 
 ```sh
-uv run --group docs mkdocs serve      # http://127.0.0.1:8000, reloads on save
+uv run --group docs zensical serve     # http://127.0.0.1:8000, reloads on save
 ```
 
 CI builds them with `--strict`: a broken link fails the PR.
