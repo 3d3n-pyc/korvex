@@ -11,10 +11,10 @@ A virtual environment keeps this project's packages apart from the others. Creat
 ```sh
 mkdir todo && cd todo
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install --pre korvex msgspec pytest
+pip install korvex msgspec pytest
 ```
 
-`--pre` is needed while Korvex 1.0 is a release candidate. The built-in
+The built-in
 server runs on Linux and macOS; on Windows, `pip install uvicorn` and run
 `uvicorn main:app` (any [ASGI](glossary.md#asgi) server works).
 

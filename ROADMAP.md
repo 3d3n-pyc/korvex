@@ -2,11 +2,13 @@
 
 Where Korvex is going. Versions are a rough order, not promises.
 
-## Where it stands (1.0.0rc9)
+## Where it stands (1.0.0)
+
+Released: Korvex 1.0.0 is the first stable release.
 
 - **Fast.** On one CPU core, Korvex serves the most requests of the
-  frameworks tested (34.4k requests/s, Falcon 30.5k, Starlette's best
-  case 30.3k). Its built-in server serves more than uvicorn, Granian,
+  frameworks tested (37.0k requests/s, Falcon 30.3k, Starlette's best
+  case 31.2k). Its built-in server serves more than uvicorn, Granian,
   Robyn and FastrAPI on the same cores, with the least memory (see
   [Performance](docs/performance.md)).
 - **The basics of a web app.** A router, route groups, and an ASGI `App`
@@ -34,8 +36,8 @@ Where Korvex is going. Versions are a rough order, not promises.
   Python), a supervisor, graceful shutdown, size limits, timeouts,
   `max-connections`, `max-requests`, backpressure on requests and on
   WebSockets, and WebSocket pings.
-- **Young.** A release candidate: what rc1 froze doesn't break, but there is
-  one maintainer and no known production use yet.
+- **Young.** Stable, but with one maintainer and one known production use
+  so far (spoticrack, see below).
 
 Two rules hold for everything below:
 
@@ -76,13 +78,13 @@ templates with hashed static URLs (0.16), sessions with CSRF
 protection (0.17), and an ASGI `root_path` with the last breaking API
 changes (1.0.0rc1), then the release candidates below, up to rc9 (rc6
 also dropped Python 3.9). The public API is what `korvex`, `korvex.router`,
-`korvex.testing`, `korvex.security` and `korvex.middleware` export. Until
-1.0 it can change, each change listed in the changelog with how to
-update; after, it stays. Next: the 1.0.0 conditions below.
+`korvex.testing`, `korvex.security` and `korvex.middleware` export. Since
+1.0.0 it is stable: it only changes with a 2.0. Every change is listed
+in the changelog.
 
 ## Before 1.0.0
 
-Korvex stays in release candidates until the official launch, 1.0.0. The
+Korvex stayed in release candidates until the official launch, 1.0.0. The
 features planned for after 1.0 come first, in release candidates, so each
 one is tested before the launch. The rule during the rc phase: what rc1
 froze doesn't break; a feature added in an rc can still change until 1.0.0.
@@ -102,11 +104,12 @@ froze doesn't break; a feature added in an rc can still change until 1.0.0.
 
 1.0.0 comes when all of these hold:
 
-- The features above have shipped. They have, as of rc9.
+- The features above have shipped. Met: they had, as of rc9.
 - A week of nightly fuzzing and soak runs has passed without a failure.
-- Korvex runs a real app that we deploy and keep running ourselves, for
-  example the taskboard example behind nginx or Caddy. This replaces "a few
-  projects running it in production", which can't happen before 1.0.
+  Met: green every night from 2026-11-27 to 2026-12-07.
+- Korvex runs a real app that we deploy and keep running ourselves. Met:
+  spoticrack, a music app the maintainer deploys on a Raspberry Pi behind
+  Caddy, running the release candidates since rc5 and rc9 since 2026-12-03.
 
 ## After 1.0
 

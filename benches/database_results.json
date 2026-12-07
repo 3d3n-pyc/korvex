@@ -1,23 +1,23 @@
 {
   "korvex, built-in server": {
     "connections": 200,
-    "requests_per_second": 21379.667090526407,
-    "p99_ms": 32.422935,
+    "requests_per_second": 31092.596976328645,
+    "p99_ms": 26.566874000000002,
     "failed": 0,
-    "peak_rss_mb": 133.21484375
+    "peak_rss_mb": 141.6015625
   },
   "korvex on uvicorn": {
     "connections": 200,
-    "requests_per_second": 23523.51741766639,
-    "p99_ms": 23.482144,
+    "requests_per_second": 26995.599668772895,
+    "p99_ms": 26.346047000000002,
     "failed": 0,
-    "peak_rss_mb": 169.84375
+    "peak_rss_mb": 172.5625
   },
   "fastapi on uvicorn": {
     "connections": 200,
-    "requests_per_second": 15355.583465255937,
-    "p99_ms": 41.626780000000004,
+    "requests_per_second": 16540.96409944132,
+    "p99_ms": 37.876509000000006,
     "failed": 0,
-    "peak_rss_mb": 228.56640625
+    "peak_rss_mb": 228.5546875
   }
 }

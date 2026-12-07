@@ -15,7 +15,7 @@ don't know are in the [glossary](glossary.md).
 Install Korvex, then save this as `main.py`:
 
 ```sh
-pip install --pre korvex
+pip install korvex
 ```
 
 ```python
@@ -76,6 +76,6 @@ Also:
 
 ## In depth
 
-Korvex 1.0 is in release candidates: what rc1 froze won't break; features
-added since can still change until 1.0.0. Install with
-`pip install --pre korvex`. Every change is in the [changelog](https://github.com/3d3n-pyc/korvex/blob/main/CHANGELOG.md).
+Korvex 1.0 is released: the API is stable. Nothing breaks without a 2.0,
+and a deprecated feature warns for at least two minor versions before it
+goes. Every change is in the [changelog](https://github.com/3d3n-pyc/korvex/blob/main/CHANGELOG.md).

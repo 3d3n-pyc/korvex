@@ -12,8 +12,7 @@ included. The API can change before 1.0: check the installed version
 (`korvex.__version__`) against the
 [changelog](https://github.com/3d3n-pyc/korvex/blob/main/CHANGELOG.md).
 
-Install with `pip install --pre korvex msgspec` (release candidate: plain
-`pip install korvex` gives 0.17, an older API).
+Install with `pip install korvex msgspec`.
 
 The full documentation, as Markdown for LLMs:
 <https://3d3n-pyc.github.io/korvex/llms-full.txt>. Read the page you need

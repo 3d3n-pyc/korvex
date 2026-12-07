@@ -13,7 +13,7 @@ uv run --group bench python benches/servers.py
 
 It runs each server in turn with the same app and load, and saves the
 results in `benches/servers_results.json`. On the 4 CPU
-cores of our test machine, the built-in server serves about 145k requests per
+cores of our test machine, the built-in server serves about 166k requests per
 second, more than the other servers tested. Every number below comes from a
 script in [`benches/`](https://github.com/3d3n-pyc/korvex/tree/main/benches), on one machine. Results
 depend on the machine: measure your own workload.
@@ -30,23 +30,25 @@ On this page:
 ## Servers
 
 The same app on the same 4 CPU cores, each server with its best number of
-workers. Measured with Korvex's main branch after 0.14.0 and FastrAPI 0.2.11:
+workers. Measured with Korvex's main branch before 1.0.0 and FastrAPI 0.2.11. Every
+server served a little more than in our previous run (the machine was
+quieter), and Korvex gained more than the others:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="servers-dark.svg">
-  <img alt="Requests per second on the same 4 CPU cores, with 200 and 1,000 clients: Korvex built-in server 142.7k and 145.4k, Granian + Korvex app 123.9k and 134.1k, uvicorn + Korvex app 117.5k and 110.4k, Robyn 95.7k and 91.7k, FastrAPI 61.4k and 67.1k." src="servers-light.svg">
+  <img alt="Requests per second on the same 4 CPU cores, with 200 and 1,000 clients: Korvex built-in server 169.5k and 166.4k, Granian + Korvex app 132.2k and 145.8k, uvicorn + Korvex app 122.9k and 116.0k, Robyn 94.4k and 91.8k, FastrAPI 62.6k and 72.7k." src="servers-light.svg">
 </picture>
 
 | Server | Requests/s, 200 clients | 1,000 clients | RAM |
 |---|---|---|---|
-| **Korvex built-in** (3 workers) | **142.7k** | **145.4k** | **125 MB** |
-| Granian + Korvex app (3 workers) | 123.9k | 134.1k | 198 MB |
-| uvicorn + Korvex app (4 workers) | 117.5k | 110.4k | 207 MB |
-| Robyn (4 processes, 2 threads each) | 95.7k | 91.7k | 228 MB |
-| FastrAPI (1 process) | 61.4k | 67.1k | 113 MB |
+| **Korvex built-in** (2 workers) | **169.5k** | **166.4k** | **111 MB** |
+| Granian + Korvex app (4 workers) | 132.2k | 145.8k | 255 MB |
+| uvicorn + Korvex app (4 workers) | 122.9k | 116.0k | 210 MB |
+| Robyn (4 processes, 2 threads each) | 94.4k | 91.8k | 230 MB |
+| FastrAPI (1 process) | 62.6k | 72.7k | 118 MB |
 
 - Granian is a Rust ASGI server too, and comes second: the built-in
-  server serves 8 to 15% more, because it skips the ASGI layer, with 40%
+  server serves 14 to 28% more, because it skips the ASGI layer, with 56%
   less memory.
 - Robyn and FastrAPI run their own version of the app on their own Rust
   server. FastrAPI runs one process (no workers option, and a second process
@@ -57,8 +59,9 @@ workers. Measured with Korvex's main branch after 0.14.0 and FastrAPI 0.2.11:
 - Per-request Python work between the server and the handler was cut
   (handler plan checked once per route, headers no longer checked one by
   one, no lookup before each Content-Type, no ASGI scope built and read
-  back). One worker on one core serves 39.7k requests/s, 47% more than
-  0.14.0 (26.9k), measured side by side. On 4 cores the server's Rust
+  back). In an earlier side-by-side run (not repeated for this page), one
+  worker on one core served 39.7k requests/s with code from the 1.0.0
+  release candidate, 47% more than 0.14.0 (26.9k). On 4 cores the server's Rust
   threads and the kernel take a bigger share, so the gain is smaller.
 
 Reproduce with `uv run --group bench python benches/servers.py` (needs `cargo install oha`,
@@ -69,28 +72,28 @@ takes about 5 minutes).
 The same small app (1,000 routes, one JSON endpoint) in each framework, on
 uvicorn with one worker and one CPU core, flooded with requests to random
 URLs by [oha](https://github.com/hatoo/oha). Measured with Korvex's main
-branch after 0.14.0. The p99 latency is the time that 99% of requests
+branch before 1.0.0. The p99 latency is the time that 99% of requests
 stayed under.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="load-dark.svg">
-  <img alt="Requests per second on one CPU core with 200 clients: Korvex 34.4k, Falcon 30.5k, Starlette 3.0k to 30.3k, Litestar 17.7k, Sanic 14.1k, FastAPI 1.6k to 12.6k, BlackSheep 7.0k, Django 1.1k to 2.2k." src="load-light.svg">
+  <img alt="Requests per second on one CPU core with 200 clients: Korvex 37.0k, Falcon 30.3k, Starlette 3.0k to 31.2k, Litestar 19.0k, Sanic 16.4k, FastAPI 1.7k to 12.9k, BlackSheep 7.1k, Django 1.2k to 2.4k." src="load-light.svg">
 </picture>
 
 | Framework | Requests/s, 200 clients | p99 latency, 1,000 clients | RAM at rest, peak |
 |---|---|---|---|
-| **Korvex** | **34.4k** | **24 ms** | **39 MB, 50 MB** |
-| Falcon | 30.5k | 31 ms | 60 MB, 63 MB |
-| Starlette | 3.0k to 30.3k | 27 to 129 ms | 39 MB, 49 MB |
-| Litestar | 17.7k | 89 ms | 79 MB, 90 MB |
-| Sanic | 14.1k | 99 ms | 61 MB, 105 MB |
-| FastAPI | 1.6k to 12.6k | 58 to 214 ms | 66 MB, 77 MB |
-| BlackSheep | 7.0k | 68 ms | 51 MB, 59 MB |
-| Django | 1.1k to 2.2k | 1.2 s to 1.7 s | 49 MB, 141 MB |
+| **Korvex** | **37.0k** | **23 ms** | **40 MB, 51 MB** |
+| Falcon | 30.3k | 32 ms | 61 MB, 64 MB |
+| Starlette | 3.0k to 31.2k | 30 to 215 ms | 41 MB, 50 MB |
+| Litestar | 19.0k | 69 ms | 86 MB, 93 MB |
+| Sanic | 16.4k | 92 ms | 63 MB, 106 MB |
+| FastAPI | 1.7k to 12.9k | 56 to 362 ms | 67 MB, 78 MB |
+| BlackSheep | 7.1k | 92 ms | 52 MB, 60 MB |
+| Django | 1.2k to 2.4k | 1.0 s to 1.5 s | 53 MB, 148 MB |
 
 - Every framework uses a full CPU core, so requests per second is the work
   each gets out of that core.
-- Falcon, and Starlette in its best case, serve 11 to 12% less than
+- Falcon, and Starlette in its best case, serve 16 to 18% less than
   Korvex.
 - Starlette, FastAPI and Django try routes one by one: the ranges go from
   the tested route declared after the 1,000 others to declared first.
@@ -173,15 +176,15 @@ each. Two runs:
 
 | Server | Requests/s | p99 | Memory |
 |---|---|---|---|
-| Korvex, built-in server | 21,660 / 21,380 | 37.7 / 32.4 ms | 133 MiB |
-| Korvex on uvicorn | 22,035 / 23,524 | 30.9 / 23.5 ms | 170 MiB |
-| FastAPI on uvicorn | 13,407 / 15,356 | 41.7 / 41.6 ms | 229 MiB |
+| Korvex, built-in server | 30,836 / 31,093 | 25.0 / 26.6 ms | 141 to 142 MiB |
+| Korvex on uvicorn | 27,097 / 26,996 | 21.5 / 26.3 ms | 172 to 173 MiB |
+| FastAPI on uvicorn | 16,648 / 16,541 | 38.5 / 37.9 ms | 229 MiB |
 
-- The database sets the pace: Korvex's two servers serve about the same
-  (uvicorn a little more in the second run), and the built-in server's
-  lead from the tests above is gone. It still uses the least memory.
-- FastAPI serves 35 to 40% less: its own cost per request adds to the
-  database's.
+- The database slows every server, but the built-in server still leads
+  uvicorn by about 14% in both runs, and uses the least memory. The p99
+  of the two Korvex servers is close.
+- FastAPI serves 39% less than Korvex on the same uvicorn (46% less than
+  the built-in server): its own cost per request adds to the database's.
 
 Reproduce with `uv run --group bench python benches/database.py` (needs podman or
 docker for PostgreSQL, and oha).
@@ -234,19 +237,19 @@ above, with more threads or workers. One run:
 
 | Python, workers, threads | Requests/s | p99 | Memory |
 |---|---|---|---|
-| 3.14t, 1 worker, 1 thread | 71,096 | 4.6 ms | 39 MiB |
-| 3.14t, 1 worker, 2 threads | 98,839 | 3.8 ms | 43 MiB |
-| **3.14t, 1 worker, 3 threads** | **111,317** | 4.6 ms | **46 MiB** |
-| 3.14t, 1 worker, 4 threads | 103,378 | 6.0 ms | 49 MiB |
-| 3.14t, 2 workers, 1 thread | 119,674 | 3.1 ms | 98 MiB |
-| 3.14t, 4 workers, 1 thread | 116,183 | 4.1 ms | 159 MiB |
-| 3.14 (GIL), 1 worker, 1 thread | 59,301 | 4.9 ms | 32 MiB |
-| 3.14 (GIL), 1 worker, 2 threads | 58,653 | 2.5 ms | 33 MiB |
-| 3.14 (GIL), 4 workers, 1 thread | 98,304 | 4.6 ms | 124 MiB |
+| 3.14t, 1 worker, 1 thread | 108,318 | 2.0 ms | 43 MiB |
+| **3.14t, 1 worker, 2 threads** | **159,433** | **1.4 ms** | **49 MiB** |
+| 3.14t, 1 worker, 3 threads | 151,353 | 8.1 ms | 52 MiB |
+| 3.14t, 1 worker, 4 threads | 148,058 | 7.1 ms | 53 MiB |
+| 3.14t, 2 workers, 1 thread | 186,972 | 1.4 ms | 112 MiB |
+| 3.14t, 4 workers, 1 thread | 178,374 | 3.5 ms | 181 MiB |
+| 3.14 (GIL), 1 worker, 1 thread | 101,411 | 2.3 ms | 37 MiB |
+| 3.14 (GIL), 1 worker, 2 threads | 97,094 | 1.2 ms | 38 MiB |
+| 3.14 (GIL), 4 workers, 1 thread | 164,032 | 2.7 ms | 142 MiB |
 
-- On 3.14t, 3 threads serve 57% more than one, within 4% of 4 workers,
-  with a third of the memory. Past 3 there is no gain: each loop has its
-  own Rust thread, so 4 loops already keep 8 threads busy on 4 cores.
+- On 3.14t, 2 threads serve 47% more than one, within 15% of 2 workers
+  and 11% of 4 workers, with about a quarter of the memory of 4 workers.
+  A third or fourth thread gains nothing, and the p99 gets worse.
 - With the GIL, threads don't help: use workers.
 - Workers still serve the most; threads are for when memory counts (one
   copy of the app, caches and connection pools per process).
