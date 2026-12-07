@@ -73,3 +73,6 @@ benches/results.json
 benches/load_results.json
 benches/servers_results.json
 /site/
+
+# CybeDefend audit state (config, reports), rebuilt by each run
+/.cybedefend/
