@@ -164,7 +164,11 @@ def draw(timings, machine, theme):
 LOAD_CLIENTS_INDEX = 3  # 200 clients, see CONCURRENCY in load_test.py
 LOAD_NAMES = {"fastapi": "FastAPI", "blacksheep": "BlackSheep"}
 WORST_CASE_ONLY = {"blacksheep"}  # sorts routes itself: the tested one always comes last
-LOAD_MAX = 40_000
+
+
+def axis_max(values, step):
+    """The largest value rounded up to the next multiple of step."""
+    return (int(max(values)) // step + 1) * step
 
 
 def thousands(value):
@@ -184,8 +188,10 @@ def draw_load(results, machine, theme):
     best = {f: rps(f"{f}, route first") if f"{f}, route first" in results else rps(f) for f in frameworks}
     frameworks.sort(key=lambda f: -best[f])
 
+    load_max = axis_max([rps(run) for run in results], 10_000)
+
     def x_of_rps(value):
-        return PLOT_LEFT + value / LOAD_MAX * (PLOT_RIGHT - PLOT_LEFT)
+        return PLOT_LEFT + value / load_max * (PLOT_RIGHT - PLOT_LEFT)
 
     top = 112
     axis_y = top + ROW_HEIGHT * len(frameworks)
@@ -210,7 +216,7 @@ def draw_load(results, machine, theme):
         out.append(f'<text x="{legend_x + 15}" y="82" font-size="12" fill="{t["secondary"]}">{text}</text>')
         legend_x += 30 + 6.6 * len(text)
 
-    for value in range(0, LOAD_MAX + 1, 10_000):
+    for value in range(0, load_max + 1, 10_000):
         x = x_of_rps(value)
         out.append(
             f'<line x1="{x:.1f}" y1="{top - 16}" x2="{x:.1f}" y2="{axis_y}" stroke="{t["grid"]}" stroke-width="1"/>'
@@ -270,7 +276,6 @@ SERVER_NAMES = {
     "robyn": "Robyn",
     "fastrapi": "FastrAPI",
 }
-SERVERS_MAX = 140_000
 
 
 def draw_servers(results, machine, theme):
@@ -289,8 +294,10 @@ def draw_servers(results, machine, theme):
             best[server] = (label, runs)
     servers = sorted(best, key=lambda name: -best[name][1][-1]["requests_per_second"])
 
+    servers_max = axis_max([r["requests_per_second"] for _, runs in best.values() for r in runs], 20_000)
+
     def x_of_rps(value):
-        return PLOT_LEFT + value / SERVERS_MAX * (PLOT_RIGHT - PLOT_LEFT)
+        return PLOT_LEFT + value / servers_max * (PLOT_RIGHT - PLOT_LEFT)
 
     top = 112
     axis_y = top + ROW_HEIGHT * len(servers)
@@ -318,7 +325,7 @@ def draw_servers(results, machine, theme):
         out.append(f'<text x="{legend_x + 15}" y="82" font-size="12" fill="{t["secondary"]}">{text}</text>')
         legend_x += 30 + 6.6 * len(text)
 
-    for value in range(0, SERVERS_MAX + 1, 20_000):
+    for value in range(0, servers_max + 1, 20_000):
         x = x_of_rps(value)
         out.append(
             f'<line x1="{x:.1f}" y1="{top - 16}" x2="{x:.1f}" y2="{axis_y}" stroke="{t["grid"]}" stroke-width="1"/>'
