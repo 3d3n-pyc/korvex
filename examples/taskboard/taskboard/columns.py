@@ -7,8 +7,9 @@ import datetime
 import uuid
 from typing import Any, overload
 
-from korbase import Column, RelRef
+from korbase import Aliased, Column, RelRef
 from korbase import cols as _cols
+from korbase import excluded as _excluded
 from taskboard.models import ListRow, Task, SessionRow
 
 
@@ -48,13 +49,42 @@ def cols(model: type[ListRow]) -> ListRowColumns: ...
 
 
 @overload
+def cols(model: Aliased[ListRow]) -> ListRowColumns: ...
+
+
+@overload
+def excluded(model: type[ListRow]) -> ListRowColumns: ...
+
+
+@overload
 def cols(model: type[Task]) -> TaskColumns: ...
+
+
+@overload
+def cols(model: Aliased[Task]) -> TaskColumns: ...
+
+
+@overload
+def excluded(model: type[Task]) -> TaskColumns: ...
 
 
 @overload
 def cols(model: type[SessionRow]) -> SessionRowColumns: ...
 
 
+@overload
+def cols(model: Aliased[SessionRow]) -> SessionRowColumns: ...
+
+
+@overload
+def excluded(model: type[SessionRow]) -> SessionRowColumns: ...
+
+
 def cols(model: Any) -> Any:
     """Return the columns of `model`."""
     return _cols(model)
+
+
+def excluded(model: Any) -> Any:
+    """Return the columns of the row an upsert tried to insert."""
+    return _excluded(model)
