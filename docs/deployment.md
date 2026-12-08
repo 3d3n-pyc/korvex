@@ -197,7 +197,7 @@ Add a certificate, for example with certbot, to serve HTTPS.
 ## 3. Docker
 
 ```dockerfile
-FROM python:3.14-slim
+FROM python:3.15-slim
 WORKDIR /app
 
 # Korvex ships prebuilt wheels: no Rust toolchain needed.

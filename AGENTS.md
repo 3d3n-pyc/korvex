@@ -27,9 +27,9 @@ uv run --group docs zensical build --strict --clean   # if docs or docstrings ch
 
 ## Rules
 
-- **Python 3.10 to 3.14, and free-threaded 3.14t.** `X | Y` works
+- **Python 3.10 to 3.15, and free-threaded 3.14t and 3.15t.** `X | Y` works
   everywhere at runtime on 3.10, so use it in annotations and elsewhere
-  alike. CI also runs the tests on 3.14t with `-W error::RuntimeWarning`.
+  alike. CI also runs the tests on 3.14t and 3.15t with `-W error::RuntimeWarning`.
 - **msgspec and pydantic are optional.** Import them only where one of
   their models is being used, never at the top of a module.
 - **The public API** is what `korvex`, `korvex.router`, `korvex.testing`,
