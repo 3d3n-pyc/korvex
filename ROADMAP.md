@@ -2,9 +2,10 @@
 
 Where Korvex is going. Versions are a rough order, not promises.
 
-## Where it stands (1.0.0)
+## Where it stands (1.1.0)
 
-Released: Korvex 1.0.0 is the first stable release.
+Released: Korvex 1.0.0 is the first stable release. 1.1.0 adds Python 3.15
+and free-threaded 3.15t.
 
 - **Fast.** On one CPU core, Korvex serves the most requests of the
   frameworks tested (37.0k requests/s, Falcon 30.3k, Starlette's best
