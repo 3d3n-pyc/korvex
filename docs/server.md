@@ -64,7 +64,7 @@ app.run("0.0.0.0", 8000, workers=3, graceful_timeout=10, forwarded_allow_ips=["1
 ## Threads
 
 With `--threads 3`, each worker runs 3 event loops, in 3 threads. On
-free-threaded Python (3.14t) they run in parallel: one process uses
+free-threaded Python (3.14t or 3.15t) they run in parallel: one process uses
 several cores and shares its memory. With the GIL, they take turns on one
 core, so use workers instead.
 

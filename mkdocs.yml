@@ -57,7 +57,7 @@ plugins:
         Korvex is a fast Python web framework (ASGI), with a router and an
         HTTP server written in Rust. Handlers are plain functions whose
         parameters say what they read; validation uses msgspec or pydantic.
-        Python 3.10 to 3.14 (and free-threaded 3.14t). Korvex 1.0 is in
+        Python 3.10 to 3.15 (and free-threaded 3.14t and 3.15t). Korvex 1.0 is in
         release candidates: install with `pip install --pre korvex` (plain
         `pip install korvex` gives 0.17, an older API); the API rc1 froze
         won't break.

@@ -106,7 +106,7 @@ In Korvex: put the `TestClient` in a fixture in `conftest.py`. See [With pytest]
 
 ## Free-threaded Python
 
-A build of Python (3.14t) without the [GIL](#gil), so several threads run Python code at the same time.
+A build of Python (3.14t or 3.15t) without the [GIL](#gil), so several threads run Python code at the same time.
 
 In Korvex: the built-in server can then use several cores in one process with `--threads`. See [Threads on free-threaded Python](performance.md#threads-on-free-threaded-python).
 

@@ -124,11 +124,11 @@ The server's own doc comment in `server.rs` and
 - `app.local` (`LoopLocal`) holds one value per loop, for what the startup
   hooks open.
 
-## Free-threaded Python (3.14t)
+## Free-threaded Python (3.14t and 3.15t)
 
-- With `--threads N` on 3.14t, the N loops run in parallel in one process.
+- With `--threads N` on 3.14t or 3.15t, the N loops run in parallel in one process.
   With the GIL on, they share one core, and `run()` logs a warning.
-- Nothing may turn the GIL back on. CI runs the tests on 3.14t with
+- Nothing may turn the GIL back on. CI runs the tests on 3.14t and 3.15t with
   `-W error::RuntimeWarning` to catch it. Optional C extensions are the
   usual cause: `docs/performance.md` notes that the `brotli` package does
   it, so `compress()` leaves brotli out on 3.14t.
@@ -148,7 +148,7 @@ CI gates, from `.github/workflows/`:
 
 | Workflow | What it checks |
 |---|---|
-| `ci.yml` | `cargo fmt`, `clippy -D warnings`, `cargo test`, ruff, pyright, pytest on 3.10 to 3.14, and on 3.14t with `-W error::RuntimeWarning`. |
+| `ci.yml` | `cargo fmt`, `clippy -D warnings`, `cargo test`, ruff, pyright, pytest on 3.10 to 3.15, and on 3.14t and 3.15t with `-W error::RuntimeWarning`. |
 | `perf.yml` | On each PR, builds the head and its base, and fails if the head is more than 10% slower. `benches/perf_check.py` times the App in process; `benches/server_check.py` floods the built-in server with `oha`. |
 | `fuzz.yml`, `soak.yml` | Scheduled runs: fuzzers (`fuzz/`) and a memory and error soak test (`benches/soak.py`). |
 | `docs.yml` | Builds the docs. A broken link fails. |

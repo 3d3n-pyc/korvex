@@ -67,7 +67,7 @@ benches/      comparisons with other frameworks:
   bench_templates.py  template rendering, against Jinja2 and minijinja
   perf_check.py    the check CI runs on pull requests: is the App slower than the base?
   server_check.py  the same for the built-in server, under load (needs oha)
-  threads.py       the built-in server with more threads or workers, 3.14t and GIL
+  threads.py       the built-in server with more threads or workers, 3.14t, 3.15t and GIL
   database.py      a request that reads PostgreSQL, Korvex and FastAPI (apps in benches/db/)
   load_test.py     frameworks on the same server under load (apps in benches/load/)
   servers.py       servers on the same CPU cores, built-in one included
@@ -91,8 +91,8 @@ uv run pyright
 uv run pytest
 ```
 
-CI runs the same checks, the tests on Python 3.10 to 3.14 and on
-free-threaded 3.14t, and two performance checks against the base branch,
+CI runs the same checks, the tests on Python 3.10 to 3.15 and on
+free-threaded 3.14t and 3.15t, and two performance checks against the base branch,
 the App in-process and the built-in server under load (more than 10%
 slower fails). New behavior needs a test: `korvex.testing.TestClient`
 drives the app, and `tests/support.py` has helpers for raw ASGI messages.

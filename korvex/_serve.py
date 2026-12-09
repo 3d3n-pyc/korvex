@@ -88,7 +88,7 @@ def run(app: App, host: str, port: int, *, workers: int, graceful_timeout: float
         raise ValueError("max_requests must be 0 (never restart) or more")
     if config.threads > 1 and getattr(sys, "_is_gil_enabled", lambda: True)():
         logger.warning(
-            "threads=%d with the GIL on: the threads share one core. A free-threaded Python (3.14t) runs them in parallel",
+            "threads=%d with the GIL on: the threads share one core. A free-threaded Python (3.14t or 3.15t) runs them in parallel",
             config.threads,
         )
     if config.access_log:

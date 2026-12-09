@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     services:
       redis:  # for the RedisStore tests; skipped where there's no Redis
         image: redis:7-alpine
@@ -89,13 +89,13 @@ jobs:
         run: uv sync --locked --python ${{ matrix.python }}
 
       - name: Tests
-        if: matrix.python != '3.14'
+        if: matrix.python != '3.15'
         run: uv run --no-sync pytest
 
       # Coverage on one version: the server's and the CLI's subprocesses
       # count too. The report is on the run's summary page.
       - name: Tests, with coverage
-        if: matrix.python == '3.14'
+        if: matrix.python == '3.15'
         run: |
           uv run --no-sync coverage run -m pytest
           uv run --no-sync coverage combine
@@ -103,11 +103,15 @@ jobs:
           uv run --no-sync coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
   free-threaded:
-    # Python 3.14t, without the GIL. -W error::RuntimeWarning fails the run
+    # Python without the GIL. -W error::RuntimeWarning fails the run
     # if any module turns the GIL back on, which would undo the point.
-    name: Python 3.14t (free-threaded)
+    name: Python ${{ matrix.python }} (free-threaded)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.14t", "3.15t"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -123,8 +127,8 @@ jobs:
 
       - name: Build and install
         run: |
-          uv python install 3.14t
-          uv venv --python 3.14t .venv-ft
+          uv python install ${{ matrix.python }}
+          uv venv --python ${{ matrix.python }} .venv-ft
           VIRTUAL_ENV=.venv-ft uv pip install -e . pytest hypothesis msgspec pydantic openapi-spec-validator redis 'korbase>=0.1.0' 'korpress>=0.1.0a1'
 
       - name: Run Python tests
